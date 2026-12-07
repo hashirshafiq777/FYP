@@ -128,7 +128,7 @@ cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cd ..rontend
+cd ..\frontend
 npm install
 ```
 
@@ -142,7 +142,7 @@ Two PowerShell windows, both left open.
 **Window 1, the backend:**
 
 ```powershell
-cd FYPackend
+cd FYP\backend
 .venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload
 ```
@@ -150,7 +150,7 @@ uvicorn app.main:app --reload
 **Window 2, the frontend:**
 
 ```powershell
-cd FYProntend
+cd FYP\frontend
 npm run dev
 ```
 
