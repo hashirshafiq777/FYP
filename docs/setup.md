@@ -26,10 +26,10 @@ listed under [Prerequisites](#prerequisites), then follow these steps:
    python -m venv .venv
    .venv\Scripts\Activate.ps1
    pip install -r requirements.txt
-   Copy-Item .env.example .env
    ```
 
-   Put your key in `backend/.env` as `GROQ_API_KEY=...`. Keep `.env` private. Start local MongoDB, or set `MONGODB_URI` to your own Atlas cluster.
+   `backend/.env` is already in the repository with the address of the project's online
+   database. Add your key to it as a new line, `GROQ_API_KEY=...`, and do not commit that line.
 3. **Set up the frontend:**
 
    ```powershell
@@ -133,7 +133,7 @@ To use Swagger against protected endpoints: call `POST /api/v1/auth/login`, copy
 
 ```bash
 cd backend
-pytest                 # 113 tests
+pytest                 # 264 tests
 pytest -v              # per-test names
 pytest tests/test_auth_flow.py::test_logout_revokes_the_token
 ```
@@ -163,7 +163,7 @@ backend/
 │       ├── templates/      One file per agreement type + registry.py
 │       ├── validation.py   autofill.py   renderer.py   exporter.py
 │       └── service.py      schemas.py    router.py
-├── scripts/                promote_admin.py, fetch_laws.py, build_index.py
+├── scripts/                create_admin.py, promote_admin.py, fetch_laws.py, build_index.py
 ├── tests/                  One file per area; tests/agreements/ for the agreement generator
 ├── knowledge/              The shared knowledge base (committed): laws, cases, guides
 └── data/                   Git-ignored: embedding model cache, ChromaDB, uploaded files
@@ -258,7 +258,7 @@ Set `VITE_API_BASE_URL` in `frontend/.env.local` only when the API is on a diffe
 npm run build        # tsc -b && vite build  → dist/
 npm run typecheck    # TypeScript only
 npm run lint         # oxlint
-npm test             # vitest run (152 tests)
+npm test             # vitest run (184 tests)
 npm run preview      # serve the production build
 ```
 
@@ -274,6 +274,9 @@ npm run preview      # serve the production build
 | `/agreements` | Agreements: template picker and saved agreements | Protected |
 | `/agreements/new/:templateId`, `/agreements/:agreementId` | Agreement editor | Protected |
 | `/history` | History: conversations, documents and agreements in one list | Protected |
+| `/premium` | Premium: a "coming soon" page for users | Protected |
+| `/admin/login` | Administrator sign-in | Public |
+| `/admin` | Admin panel: accounts, roles, permissions | Administrators |
 | anything else | 404 | Any |
 
 `/` goes to `/dashboard` when signed in and `/login` otherwise. Protected routes redirect

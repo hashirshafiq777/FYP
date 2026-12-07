@@ -73,43 +73,121 @@ Everything works in English, Urdu and Roman Urdu.
 | 6 | Dashboard with real data, History, interface and performance finishing | Done |
 | 7 | Administration: separate admin sign-in, accounts, roles, per-section permissions | Done |
 
-## Quick start
+## Run it on your own computer
 
-```bash
-# backend
+Follow these steps in order. Steps 1 to 4 are done once; after that only step 5 is needed.
+
+### 1. Install the tools (once)
+
+| Tool | Version | Download |
+| ---- | ------- | -------- |
+| Python | 3.11 or newer | https://www.python.org/downloads/ (tick **Add python.exe to PATH** in the installer) |
+| Node.js | 20 or newer | https://nodejs.org (the LTS version) |
+| Git | any | https://git-scm.com/downloads |
+
+### 2. Get the code (once)
+
+```powershell
+git clone https://github.com/hashirshafiq777/FYP.git
+cd FYP
+git checkout feature/agreement-generator
+```
+
+Already cloned? Then, inside the `FYP` folder:
+
+```powershell
+git fetch origin
+git checkout feature/agreement-generator
+git pull
+```
+
+### 3. Add the AI key (once)
+
+The chatbot, the reading of photos and scans (OCR), the risk review of uploaded documents and
+the agreement assistant all use one free key from Groq.
+
+1. Open https://console.groq.com/keys and sign in (a Google account works).
+2. Press **Create API Key**, give it any name, and copy the key. It starts with `gsk_`.
+3. Open the file `backend/.env` in Notepad or VS Code and add this line at the end:
+
+   ```
+   GROQ_API_KEY=gsk_paste_your_key_here
+   ```
+
+4. Save the file. Do not commit or push this line: a key that reaches GitHub is cancelled by Groq.
+
+Without the key the application still opens and everything else works, but those four AI
+features answer "not configured".
+
+### 4. Install the project (once)
+
+Open PowerShell in the `FYP` folder.
+
+```powershell
 cd backend
 python -m venv .venv
-.venv\Scripts\Activate.ps1          # macOS/Linux: source .venv/bin/activate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m scripts.build_index --reset   # once: builds the law search index (~8 minutes)
-uvicorn app.main:app --reload
-
-# frontend (second terminal)
-cd frontend
+cd ..rontend
 npm install
-npm run dev                            # http://localhost:5173
 ```
 
-The backend needs `backend/.env` with a MongoDB address and a free Groq API key:
+If PowerShell refuses `Activate.ps1` ("running scripts is disabled"), run this once and try again:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
+### 5. Start it (every time)
+
+Two PowerShell windows, both left open.
+
+**Window 1, the backend:**
+
+```powershell
+cd FYPackend
+.venv\Scripts\Activate.ps1
+uvicorn app.main:app --reload
 ```
-GROQ_API_KEY=gsk_your_key_here        # free, from https://console.groq.com/keys
+
+**Window 2, the frontend:**
+
+```powershell
+cd FYProntend
+npm run dev
 ```
 
-Without the key the application still runs, but the chatbot, OCR of photos and the agreement
-assistant answer "unavailable". Full instructions: [docs/setup.md](docs/setup.md).
+Then open **http://localhost:5173** in Chrome.
 
-### Signing in
+**The first start takes several minutes.** The backend downloads the search model and builds the
+law search index by itself (keep the internet connected). The website opens straight away, but
+the chatbot says "not ready" until this finishes. Later starts take a few seconds.
 
-| Who | Page | How to get an account |
-| --- | ---- | --------------------- |
-| A user | http://localhost:5173/login | "Create an account" on the login page, or an administrator creates one |
-| An administrator | http://localhost:5173/admin/login | Once, from `backend/`: `python -m scripts.create_admin you@example.com "Your Name"` (asks for a password). After that, administrators are made in the admin panel. |
+### 6. Sign in
+
+| Who | Page | Account |
+| --- | ---- | ------- |
+| A user | http://localhost:5173/login | Press "Create an account", or an administrator creates one |
+| An administrator | http://localhost:5173/admin/login | The administrator account already in the database. To make another, from `backend/`: `python -m scripts.create_admin you@example.com "Your Name"` |
+
+The database is online (MongoDB Atlas) and its address is already in `backend/.env`, so the
+accounts and documents are the same on every computer.
+
+### If something does not work
+
+| What you see | What to do |
+| ------------ | ---------- |
+| Chat says the assistant is not configured | The key is missing or mistyped in `backend/.env` (step 3). Save the file, then stop the backend with Ctrl+C and start it again. |
+| Chat says the knowledge base is not ready | The first start is still building the index. Wait a few minutes and reload the page. |
+| Login says it cannot reach the server | The backend window is not running, or it stopped with an error. Read the last lines in window 1. |
+| The backend cannot connect to the database | The internet is off, or MongoDB Atlas does not allow this network. In Atlas open **Network Access** and add the current IP address. |
+| `python` or `npm` is "not recognized" | Install the tool from step 1, then close and reopen PowerShell. |
+| A photo or scan gives no text | The Groq key is missing (step 3), or the daily free limit of the key is used up; try again later. |
+| Port 8000 or 5173 is already in use | An old window is still running. Close it, or restart the computer. |
+
+More detail: [docs/setup.md](docs/setup.md).
 
 ## Tests
 
 ```bash
-cd backend  && python -m pytest        # API, pipeline, risk, agreements, dashboard
+cd backend  && pip install -r requirements-dev.txt && python -m pytest   # 264 tests
 cd frontend && npm run typecheck && npm run lint && npm test
 ```
 
