@@ -240,7 +240,7 @@ async def ask(current_user: CurrentUser, payload: AskRequest) -> AskResponse:
     # 2. Generate.
     messages = [Message(role="system", content=prompts.system_prompt(mode, language))]
     messages.extend(await _history(current_user, conversation["_id"]))
-    messages.append(Message(role="user", content=prompts.user_turn(payload.question, passages)))
+    messages.append(Message(role="user", content=prompts.user_turn(payload.question, passages, language)))
 
     try:
         answer_text, provider = await llm.generate(messages)

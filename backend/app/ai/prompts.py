@@ -83,8 +83,17 @@ def context_block(passages: list[tuple[str, str]]) -> str:
     return "CONTEXT:\n\n" + "\n\n---\n\n".join(parts) + "\n"
 
 
-def user_turn(question: str, passages: list[tuple[str, str]]) -> str:
-    return f"{context_block(passages)}\nQUESTION:\n{question}"
+def user_turn(question: str, passages: list[tuple[str, str]], language: Language | None = None) -> str:
+    """The retrieved passages, the question, and a last reminder of the reply language.
+
+    The reminder is repeated here, right before the model answers, because the
+    passages are long English text and a small model otherwise drifts into
+    English for an Urdu or Roman Urdu question.
+    """
+    turn = f"{context_block(passages)}\nQUESTION:\n{question}"
+    if language is not None:
+        turn += f"\n\nWrite the whole answer in {LANGUAGE_NAMES[language]}."
+    return turn
 
 
 TITLE_PROMPT = (
