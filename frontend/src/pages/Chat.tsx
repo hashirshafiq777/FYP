@@ -97,7 +97,7 @@ export default function Chat() {
   );
   const attachAbortRef = useRef<AbortController | null>(null);
 
-  const threadEndRef = useRef<HTMLDivElement>(null);
+  const threadWrapRef = useRef<HTMLDivElement>(null);
 
   const clearAttachment = useCallback(() => {
     attachAbortRef.current?.abort();
@@ -178,8 +178,12 @@ export default function Chat() {
 
   // Keep the newest message in view.
   useEffect(() => {
-    // Optional call: jsdom (tests) does not implement scrollIntoView.
-    threadEndRef.current?.scrollIntoView?.({ block: "end" });
+    // Scroll the conversation itself, never the page. With nothing to read yet
+    // the view stays at the top, so the greeting is not scrolled out of sight.
+    const wrap = threadWrapRef.current;
+    if (!wrap) return;
+    const hasContent = (messages?.length ?? 0) > 0 || pendingQuestion !== null;
+    wrap.scrollTop = hasContent ? wrap.scrollHeight : 0;
   }, [messages?.length, pendingQuestion]);
 
   const upsertConversation = useCallback((conversation: Conversation) => {
@@ -391,7 +395,7 @@ export default function Chat() {
           </Banner>
         ) : null}
 
-        <div className="chat__thread-wrap">
+        <div className="chat__thread-wrap" ref={threadWrapRef}>
           {loadingThread ? (
             <ul className="chat__messages" aria-busy="true">
               {Array.from({ length: 3 }, (_, index) => (
@@ -470,7 +474,6 @@ export default function Chat() {
               ) : null}
             </ul>
           )}
-          <div ref={threadEndRef} />
         </div>
 
         {error ? (

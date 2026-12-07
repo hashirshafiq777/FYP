@@ -107,6 +107,9 @@ export default function AppShell() {
   // Nested routes (/chat/:id) take their section title from the first segment.
   const pageTitleKey =
     TITLE_BY_PATH[location.pathname] ?? TITLE_BY_PATH[`/${location.pathname.split("/")[1] ?? ""}`];
+  // The chat is an app-like screen: it takes exactly the height of the window
+  // and scrolls inside itself, so the question box is always on screen.
+  const fillsViewport = location.pathname === "/chat" || location.pathname.startsWith("/chat/");
   const fullName = user?.full_name ?? "";
   const email = user?.email ?? "";
 
@@ -154,7 +157,7 @@ export default function AppShell() {
   );
 
   return (
-    <div className="shell">
+    <div className={`shell${fillsViewport ? " shell--fill" : ""}`}>
       <a className="skip-link" href="#main-content">
         {t("common.skipToContent")}
       </a>

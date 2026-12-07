@@ -7,10 +7,11 @@
 .chat {
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);
-  gap: var(--space-6);
-  /* Fill the main area so the thread scrolls, not the page. */
-  min-block-size: calc(100vh - var(--topbar-height) - var(--space-6) - var(--space-8) - 4.5rem);
-  block-size: calc(100vh - var(--topbar-height) - var(--space-6) - var(--space-8) - 4.5rem);
+  gap: var(--space-5);
+  /* Fill what the shell gives us (see .shell--fill): the thread scrolls, the
+     page does not, and the question box is always visible. */
+  flex: 1;
+  min-block-size: 0;
 }
 
 /* --------------------------------------------------------- conversation list */
@@ -248,12 +249,21 @@
 /* ------------------------------------------------------------------ thread */
 
 .chat__thread-wrap {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-block-size: 0;
   padding-inline: var(--space-5);
   padding-block: var(--space-5);
   overflow-y: auto;
   scroll-behavior: smooth;
+}
+
+/* A comfortable reading width, centred, however wide the window is. */
+.chat__thread-wrap > .chat__messages {
+  inline-size: 100%;
+  max-inline-size: 58rem;
+  margin-inline: auto;
 }
 
 .chat__messages {
@@ -564,9 +574,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-inline-size: 40rem;
-  margin-inline: auto;
-  padding-block: var(--space-10);
+  max-inline-size: 44rem;
+  /* Centred in the free space; when the window is short it starts at the top
+     and scrolls, so the greeting is never pushed out of view. */
+  margin: auto;
+  padding-block: var(--space-4);
   text-align: center;
 }
 
@@ -802,7 +814,6 @@
 @media (max-width: 63.99rem) {
   .chat {
     grid-template-columns: minmax(0, 1fr);
-    block-size: calc(100vh - var(--topbar-height) - var(--space-6) - var(--space-8));
   }
 
   .chat__list-toggle,
@@ -885,5 +896,30 @@
 
   .composer__hint {
     order: 1;
+  }
+}
+
+/* Short windows (small laptops, browser zoom): give the conversation the room. */
+@media (max-height: 46rem) {
+  .chat__head {
+    padding-block: var(--space-3);
+  }
+
+  .chat__sub,
+  .composer__hint {
+    display: none;
+  }
+
+  .composer {
+    padding-block: var(--space-3) var(--space-2);
+  }
+
+  .chat__welcome-icon {
+    display: none;
+  }
+
+  .chat__welcome-title {
+    margin-block-start: 0;
+    font-size: var(--text-xl);
   }
 }
