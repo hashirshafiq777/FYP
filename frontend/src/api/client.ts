@@ -230,7 +230,8 @@ interface RequestOptions {
   timeoutMs?: number;
 }
 
-export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** Send one request and return the successful response; every failure is an `ApiError`. */
+async function send(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const {
     method = "GET",
     body,
@@ -240,7 +241,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     timeoutMs = REQUEST_TIMEOUT_MS,
   } = options;
 
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: accept };
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const sentWithToken = auth && accessToken !== null;
@@ -290,9 +291,33 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 
   if (!response.ok) throw await toApiError(response);
+  return response;
+}
 
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await send(path, options, "application/json");
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export interface DownloadedFile {
+  blob: Blob;
+  /** From the server's Content-Disposition header, when it sent one. */
+  filename: string | null;
+}
+
+/**
+ * Fetch a file (an exported agreement). A plain link cannot be used for this:
+ * the request has to carry the bearer token.
+ */
+export async function requestFile(
+  path: string,
+  options: RequestOptions = {},
+): Promise<DownloadedFile> {
+  const response = await send(path, options, "*/*");
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/i.exec(disposition);
+  return { blob: await response.blob(), filename: match ? match[1] : null };
 }
 
 export { API_BASE_URL };

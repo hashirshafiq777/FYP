@@ -38,26 +38,26 @@ when the code is written **and** its test passes.
 
 ## Frontend
 
-- [ ] **T7. API client, routes and navigation**
+- [x] **T7. API client, routes and navigation**
   - Files: `frontend/src/features/agreements/api.ts`, `frontend/src/App.tsx`, `frontend/src/i18n/en.ts`, `ur.ts`
   - Requirements: R1, R5.2, R8.1
 
-- [ ] **T8. Agreements page: template picker and saved list**
+- [x] **T8. Agreements page: template picker and saved list**
   - Files: `AgreementsPage.tsx`, `components/TemplatePicker.tsx`, `components/AgreementList.tsx`, `agreements.css`
   - Requirements: R1.1, R1.2, R5.1, R5.2, R8.2
   - Test: `AgreementsPage.test.tsx`
 
-- [ ] **T9. Auto-fill panel**
+- [x] **T9. Auto-fill panel**
   - Files: `components/AutofillPanel.tsx`
   - Requirements: R3.1, R3.6, R3.8, R8.3
   - Test: `AgreementEditorPage.test.tsx`
 
-- [ ] **T10. Form and live preview**
+- [x] **T10. Form and live preview**
   - Files: `AgreementEditorPage.tsx`, `components/AgreementForm.tsx`, `components/AgreementPreview.tsx`
   - Requirements: R2.1 to R2.4, R4.1 to R4.4, R7.1
   - Test: `AgreementEditorPage.test.tsx`
 
-- [ ] **T11. Save, finalise, delete, download**
+- [x] **T11. Save, finalise, delete, download**
   - Files: `AgreementEditorPage.tsx`
   - Requirements: R5.1, R6.1, R8.3
   - Test: `AgreementEditorPage.test.tsx`

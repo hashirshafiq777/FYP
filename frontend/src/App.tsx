@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import { AgreementsIcon, HistoryIcon } from "./components/icons";
+import { HistoryIcon } from "./components/icons";
 import AuthGate from "./auth/AuthGate";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import PublicOnlyRoute from "./auth/PublicOnlyRoute";
 import { useAuth } from "./auth/useAuth";
+import AgreementEditorPage from "./features/agreements/AgreementEditorPage";
+import AgreementsPage from "./features/agreements/AgreementsPage";
 import AppShell from "./layouts/AppShell";
 import Chat from "./pages/Chat";
 import ComingSoon from "./pages/ComingSoon";
@@ -38,16 +40,10 @@ export default function App() {
             <Route path="/documents/:documentId?" element={<Documents />} />
             {/* One route with an optional segment, so opening a thread does not remount the page. */}
             <Route path="/chat/:conversationId?" element={<Chat />} />
-            <Route
-              path="/agreements"
-              element={
-                <ComingSoon
-                  titleKey="coming.agreements.title"
-                  bodyKey="coming.agreements.body"
-                  icon={<AgreementsIcon size={24} />}
-                />
-              }
-            />
+            {/* Agreement generator: see specs/agreement-generator/. */}
+            <Route path="/agreements" element={<AgreementsPage />} />
+            <Route path="/agreements/new/:templateId" element={<AgreementEditorPage />} />
+            <Route path="/agreements/:agreementId" element={<AgreementEditorPage />} />
             <Route
               path="/history"
               element={

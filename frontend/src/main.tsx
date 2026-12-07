@@ -24,6 +24,7 @@ import "./styles/shell.css";
 import "./styles/dashboard.css";
 import "./styles/chat.css";
 import "./styles/documents.css";
+import "./features/agreements/agreements.css";
 
 const container = document.getElementById("root");
 if (!container) throw new Error('Root element "#root" was not found.');
