@@ -45,3 +45,37 @@
     border-radius: var(--radius-lg);
   }
 }
+
+/* ------------------------------------------------------------------- chat
+   The chat page fills the screen, so its two panels carry the band instead:
+   the top of the conversation ("Ask about Pakistani law") and the top of the
+   conversation list ("New conversation"). */
+
+.chat__head,
+.chat__list-head {
+  color: var(--text-inverse);
+  background:
+    radial-gradient(30rem 16rem at 100% 0%, rgb(44 89 121 / 45%), transparent 65%),
+    var(--ink-950);
+  border-block-end-color: var(--border-inverse);
+  /* Same height, so the two bands line up across the page. */
+  min-block-size: 5.1rem;
+}
+
+.chat__head .chat__title {
+  color: var(--text-inverse);
+}
+
+.chat__head .chat__sub {
+  color: rgb(255 255 255 / 72%);
+}
+
+.chat__head .chat__list-toggle,
+.chat__list-head .chat__list-close {
+  color: var(--text-inverse);
+}
+
+.chat__head .chat__list-toggle:hover,
+.chat__list-head .chat__list-close:hover {
+  background: rgb(255 255 255 / 12%);
+}
