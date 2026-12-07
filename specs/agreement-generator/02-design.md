@@ -213,3 +213,111 @@ digits and hyphens only (R6.3). The notice (R7.1) is the last paragraph of both.
 | Stored fields before text search | Free and instant in the common case (ID cards); the AI is used only for what is left. |
 | English agreement text | Agreements in Pakistan are normally executed in English; Urdu wording would need its own legal review. |
 | Feature folders on both sides | A reader can find the whole feature by its name without knowing the rest of the codebase. |
+
+---
+
+# Phase 2 design: a safe agreement (R9 to R15)
+
+## 11. More templates and choice fields
+
+New files under `backend/app/agreements/templates/`: `property_sale_agreement.py`,
+`vehicle_sale_agreement.py`, `loan_agreement.py`. `Field` gains the kind `choice`
+with a fixed list of `options` (value + English and Urdu label) and a `default`.
+A choice value is shown in the agreement by its label ("the Purchaser"), never by
+its stored value. Every template gets `witness_1_*` and `witness_2_*` fields
+(one witness per party) through a shared helper in `base.py`.
+
+## 12. Risk rules (`risk_rules.py` + rules next to each template)
+
+```
+values ──> template.rules ──> [RiskFlag]   (pure functions, no AI, no I/O)
+```
+
+A `Rule` is data plus one small predicate:
+
+| Part | Meaning |
+|------|---------|
+| `id` | Stable name, e.g. `stamp_duty_on_seller` |
+| `severity` | `high`, `medium` or `low` |
+| `protects` | `party_1` or `party_2`: whose interest the flag guards |
+| `when(values)` | True when the risk is present |
+| `title`, `detail`, `advice` | Plain words, English and Urdu |
+| `basis` | The provision it rests on, or "common practice" when there is none we can cite with confidence (R10.4) |
+| `question` | A ready question for the chatbot (R10.6) |
+| `fields` | Form fields involved, so the UI can point at them |
+| `acceptance` | The sentence added to the agreement if the protected party accepts (R11.2); absent for a flag that cannot be accepted and must be fixed |
+
+`evaluate(template, values, accepted)` returns each raised flag with a status:
+`open`, or `accepted` when its id is in `accepted`. The overall state is
+`clear` (no flag), `accepted` (only accepted or low flags) or `open`.
+
+Rules cite only provisions we are sure of: Stamp Act 1899 s. 29(c) (stamp duty
+on a conveyance is borne by the purchaser unless agreed otherwise), Income Tax
+Ordinance 2001 ss. 236C and 236K (advance tax collected from the seller and from
+the purchaser respectively), the Standing Orders Ordinance 1968 (three months'
+probation, one month's notice) and the Factories Act 1934 s. 49-B (fourteen days'
+annual leave). Everything else is labelled as common practice.
+
+The preview response carries the flags, so they update on every keystroke
+together with the text (R10.5). Because rules are code they cost nothing to run.
+
+## 13. Acceptance clauses, special terms and consent
+
+- An accepted flag becomes a clause "Acknowledgement by the Seller: ..." with
+  `sign: ["party_1"]`; the renderer places it before the governing-law clause.
+- The special-terms clause gets `sign: ["party_1", "party_2"]` (R11.4).
+- `terms`: each template lists, per party, the obligations to show on the
+  consent screen, as sentences with placeholders (`party_1_terms`,
+  `party_2_terms`). They are rendered with the same substitution as clauses, so
+  they always match the agreement (R12.1).
+- `consents: {party_1: time | null, party_2: time | null}` on the stored record.
+
+## 14. Signatures
+
+`signatures: {role: {name, image, signed_at}}` with roles `party_1`, `party_2`,
+`witness_1`, `witness_2`. `image` is a PNG data URL drawn on a canvas, limited to
+200 KB and checked to be a real PNG. The exporter places each image above the
+signer's line and prints "Signed electronically on <date> at <time> UTC".
+
+**Staleness rule (R13.4):** an update that changes `values` or `accepted_risks`
+clears `consents` and `signatures` and returns the agreement to `draft`.
+
+**Finalising** requires, in this order: no missing or invalid required value,
+no open high or medium flag, both consents, both party signatures. The response
+names the first unmet condition so the page can say exactly what is left.
+
+## 15. Whose document is whose (`autofill.py`)
+
+A source may now have the role `auto`. For such a document:
+
+1. It carries `first_party`/`second_party` fields, or is not an identity
+   document → `general`.
+2. Its `full_name` matches a party name already in the form (compared after
+   lower-casing and removing titles such as "Mr", "Muhammad" is kept) → that party.
+3. Otherwise it is returned in `unassigned` and nothing is taken from it (R14.2).
+
+Matching is deliberately strict: every word of the shorter name must appear in
+the longer one. A wrong guess would put one person's CNIC under another's name.
+
+## 16. Assistant (`assistant.py`)
+
+`POST /agreements/assistant` with the template id, the current values and the
+user's message. One model call returns JSON:
+
+```json
+{"set": {"party_1_name": "Ali Raza"}, "add_special_term": "", "reply": "..."}
+```
+
+The reply is then treated as untrusted:
+
+- keys not in the template are dropped; `choice` values must be one of the options;
+  every value goes through `validation.normalise` (R15.4);
+- the assistant cannot touch accepted risks, consents or signatures, because the
+  endpoint does not accept or return them (R15.5);
+- for each party name it set, the user's ready identity documents are searched
+  by name (section 15) and that party's remaining details are filled from the
+  match, exactly as auto-fill would (R15.3).
+
+The response lists every change (`field`, `value`, `source`) so the page can show
+what was done. If the model is unavailable the endpoint answers 503 and the form
+is untouched.

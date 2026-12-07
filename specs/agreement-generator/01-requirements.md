@@ -1,7 +1,7 @@
 # Agreement Generator: Requirements
 
 **Feature folder:** `specs/agreement-generator/`
-**Status:** Implemented. Every task in `03-tasks.md` is ticked and its test passes.
+**Status:** Phase 1 (R1 to R8) implemented. Phase 2 (R9 to R15) in progress; see `03-tasks.md`.
 **Depends on:** Module 1 (accounts, private data), Module 3 (uploaded documents and their extracted fields)
 
 ## 1. Purpose
@@ -22,7 +22,8 @@ text. Has usually uploaded one or more documents already (Module 3).
 - Legal advice, or a promise that the draft is valid for a particular case.
 - Agreement text written freely by the AI. The wording comes from fixed templates.
 - Urdu-language agreement text (the screens are bilingual; the agreement itself is English).
-- E-signatures, stamp-paper purchase, registration with any authority.
+- Certified digital signatures, stamp-paper purchase, registration with any authority. (Phase 2 adds simple on-screen signatures; see R13.)
+- Sending the agreement to the other party's own account. Both parties read and sign on the same screen.
 - Templates written by users.
 
 ## 4. Requirements
@@ -99,6 +100,74 @@ shall" statements are testable, and each is covered by an automated test named i
 - **R8.2** The feature shall be usable on a phone-width screen.
 - **R8.3** While auto-fill or export is running, the screen shall show that it is working and prevent a double request.
 
+## 4b. Phase 2 requirements: a safe agreement
+
+Phase 1 produces a correct document. Phase 2 makes it hard to be cheated by one:
+the agreement is checked while it is written, each side must see what it is
+agreeing to, and nothing is final until both sides and their witnesses have signed.
+
+### R9. Agreement types used in Pakistan
+
+*As a user, I want the agreement I actually need, not only a rent agreement.*
+
+- **R9.1** The system shall also offer: Property Sale Agreement (plot, house or flat), Vehicle Sale Agreement, and Loan Agreement, in addition to the four Phase 1 templates.
+- **R9.2** A template may ask a question with fixed answers (for example "Who pays the stamp duty: Seller or Purchaser?"). Such a field shall offer only its listed answers.
+- **R9.3** Every template shall ask for one witness for each party (name and CNIC number).
+
+### R10. Risk check while the agreement is written
+
+*As a user who does not know the law, I want to be warned the moment a term goes against me, so that I am not cheated.*
+
+- **R10.1** Each template shall carry its own risk rules. A rule looks at the form values and raises a flag when a term is unusual, one-sided, or against the usual legal position.
+- **R10.2** Example that must work: in a property sale, if the stamp duty or transfer charges that the purchaser normally pays are put on the seller, a flag shall be raised for the seller.
+- **R10.3** A flag shall state: its severity (high, medium, low), which party it protects, what the risk is in plain words, the legal basis or the common practice it rests on, and what to do. In English and Urdu.
+- **R10.4** A flag shall name the law only where a specific provision is known; otherwise it shall say it rests on common practice. It shall never invent a section number.
+- **R10.5** Flags shall be recalculated with every preview, without saving, so the user sees them appear and disappear as the form changes. When there is no flag the page shall say so in green.
+- **R10.6** Each flag shall offer a question the user can send to the chatbot to learn more.
+- **R10.7** The rules are code, not AI: the same values always give the same flags.
+
+### R11. Accepting a risk knowingly
+
+*As a party who chooses a term that is against me, I want that choice written down, so that it is clear I knew.*
+
+- **R11.1** The party a flag protects may accept it. A flag that is neither resolved (by changing the form) nor accepted is **open**.
+- **R11.2** Accepting a flag shall add a clause to the agreement saying that this party knows the usual position and agrees of their own free will, with a signature line for that party directly under it.
+- **R11.3** An agreement with an open high or medium flag shall not be finalised.
+- **R11.4** Any term the parties add by mutual agreement ("special terms") shall appear as its own clause with signature lines for both parties directly under it.
+
+### R12. Reading and consenting
+
+*As a party, I want to see my own obligations separately and confirm I have read them.*
+
+- **R12.1** Before finalising, the system shall show the terms of the first party and the terms of the second party as two separate lists, taken from the agreement.
+- **R12.2** Under each list there shall be one tick box for that party: "I have read and accept". The agreement shall not be finalised until both are ticked.
+- **R12.3** The tick boxes are part of the screen, not of the agreement text; the exported file records that each party accepted and when.
+
+### R13. Electronic signatures
+
+*As the parties and witnesses, we want to sign on the screen.*
+
+- **R13.1** Each party and each witness shall be able to sign by drawing a signature and typing their name. The time of signing shall be recorded.
+- **R13.2** An agreement shall not be finalised until both parties have signed. Witness signatures are optional on screen (a witness may sign the printed copy).
+- **R13.3** The exported file shall show each signature image with the signer's name and time.
+- **R13.4** Changing any value of the agreement after a consent or a signature shall clear all consents and signatures, because they were given for the earlier text.
+- **R13.5** The file shall state plainly that these are simple electronic signatures recorded by the application, and that for registration or court use the printed copy should also be signed on stamp paper.
+
+### R14. Knowing whose document is whose
+
+- **R14.1** The user may add documents without saying which party they belong to. The system shall work it out: a document whose person's name matches a party's name in the form belongs to that party; an older agreement or any non-identity document is treated as general background.
+- **R14.2** When an identity document matches neither party, the system shall not guess. It shall list it and ask the user to choose.
+
+### R15. The agreement assistant
+
+*As a user, I want to tell the system what I want in my own words.*
+
+- **R15.1** The editor shall have a small assistant. The user types an instruction in English, Urdu or Roman Urdu (for example "seller ka naam Ali Raza hai aur gawah Usman Tariq") and the assistant fills or changes the matching fields.
+- **R15.2** The assistant may add a line to the special terms when asked.
+- **R15.3** When the assistant sets a party's name and one of the user's uploaded identity documents carries that name, the party's remaining details shall be filled from that document.
+- **R15.4** The assistant shall only change fields that exist in the template and shall only store values that pass the field's validation. It shall say what it changed, in the user's language.
+- **R15.5** The assistant never writes clauses of the agreement and never accepts a risk, ticks a consent box or signs on anyone's behalf.
+
 ## 5. Traceability
 
 | Requirement | Design section | Tasks |
@@ -111,3 +180,10 @@ shall" statements are testable, and each is covered by an automated test named i
 | R6 | 8 | T6, T11 |
 | R7 | 7, 8 | T4, T6 |
 | R8 | 9 | T7 to T11 |
+| R9 | 11 | T13 |
+| R10 | 12 | T14, T19 |
+| R11 | 12, 13 | T14, T15, T19 |
+| R12 | 13 | T15, T20 |
+| R13 | 14 | T16, T20 |
+| R14 | 15 | T17, T21 |
+| R15 | 16 | T18, T21 |
