@@ -5,6 +5,8 @@ import AuthGate from "./auth/AuthGate";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import PublicOnlyRoute from "./auth/PublicOnlyRoute";
 import { useAuth } from "./auth/useAuth";
+import AdminLoginPage from "./features/admin/AdminLoginPage";
+import AdminRoute from "./features/admin/AdminRoute";
 import AppShell from "./layouts/AppShell";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
@@ -17,6 +19,8 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Documents = lazy(() => import("./pages/Documents"));
 const Chat = lazy(() => import("./pages/Chat"));
 const History = lazy(() => import("./pages/History"));
+const Premium = lazy(() => import("./pages/Premium"));
+const AdminPanelPage = lazy(() => import("./features/admin/AdminPanelPage"));
 const AgreementsPage = lazy(() => import("./features/agreements/AgreementsPage"));
 const AgreementEditorPage = lazy(() => import("./features/agreements/AgreementEditorPage"));
 
@@ -49,6 +53,15 @@ export default function App() {
             <Route path="/agreements/new/:templateId" element={<AgreementEditorPage />} />
             <Route path="/agreements/:agreementId" element={<AgreementEditorPage />} />
             <Route path="/history" element={<History />} />
+            <Route path="/premium" element={<Premium />} />
+          </Route>
+        </Route>
+
+        {/* Administrators have their own sign-in page and their own area. */}
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route element={<AdminRoute />}>
+          <Route element={<AppShell />}>
+            <Route path="/admin" element={<AdminPanelPage />} />
           </Route>
         </Route>
 

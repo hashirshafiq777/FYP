@@ -13,6 +13,8 @@ export interface AutofillOutcome {
   filled: number;
   /** The deeper text search was skipped because the assistant was unavailable. */
   skipped: boolean;
+  /** Identity documents that matched neither party's name: nothing was taken from them. */
+  unassigned?: string[];
 }
 
 interface AutofillPanelProps {
@@ -45,7 +47,9 @@ export default function AutofillPanel({ template, documents, busy, outcome, onRu
     ...(partyTwo ? [{ document_id: partyTwo, role: "party_2" as const }] : []),
     ...others
       .filter((id) => id !== partyOne && id !== partyTwo)
-      .map((id) => ({ document_id: id, role: "general" as const })),
+      // The server works out whose these are: an ID card by the name on it,
+      // anything else as general background (R14).
+      .map((id) => ({ document_id: id, role: "auto" as const })),
   ];
 
   const toggleOther = (id: string) =>
@@ -142,6 +146,11 @@ export default function AutofillPanel({ template, documents, busy, outcome, onRu
             : t("agreements.autofill.resultNone")}
           {outcome.skipped ? (
             <span className="banner__detail">{t("agreements.autofill.skipped")}</span>
+          ) : null}
+          {outcome.unassigned && outcome.unassigned.length > 0 ? (
+            <span className="banner__detail">
+              {t("agreements.autofill.unassigned", { titles: outcome.unassigned.join(", ") })}
+            </span>
           ) : null}
         </Banner>
       ) : null}

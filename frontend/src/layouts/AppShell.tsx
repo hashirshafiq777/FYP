@@ -13,6 +13,7 @@ import {
   DocumentsIcon,
   HistoryIcon,
   MenuIcon,
+  ShieldIcon,
   type IconProps,
 } from "../components/icons";
 import { useAuth } from "../auth/useAuth";
@@ -24,14 +25,22 @@ interface NavItem {
   to: string;
   labelKey: TranslationKey;
   icon: (props: IconProps) => React.JSX.Element;
+  /** The section an admin can switch off for an account; absent = always shown. */
+  feature?: "documents" | "chat" | "agreements";
+  /** Shown next to the label, e.g. "Soon". */
+  badgeKey?: TranslationKey;
+  /** Only administrators see this item. */
+  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/dashboard", labelKey: "nav.dashboard", icon: DashboardIcon },
-  { to: "/documents", labelKey: "nav.documents", icon: DocumentsIcon },
-  { to: "/chat", labelKey: "nav.chat", icon: ChatIcon },
-  { to: "/agreements", labelKey: "nav.agreements", icon: AgreementsIcon },
+  { to: "/documents", labelKey: "nav.documents", icon: DocumentsIcon, feature: "documents" },
+  { to: "/chat", labelKey: "nav.chat", icon: ChatIcon, feature: "chat" },
+  { to: "/agreements", labelKey: "nav.agreements", icon: AgreementsIcon, feature: "agreements" },
   { to: "/history", labelKey: "nav.history", icon: HistoryIcon },
+  { to: "/premium", labelKey: "nav.premium", icon: ShieldIcon, badgeKey: "nav.premium.badge" },
+  { to: "/admin", labelKey: "nav.admin", icon: ShieldIcon, adminOnly: true },
 ];
 
 const TITLE_BY_PATH: Record<string, TranslationKey> = {
@@ -40,6 +49,8 @@ const TITLE_BY_PATH: Record<string, TranslationKey> = {
   "/chat": "nav.chat",
   "/agreements": "nav.agreements",
   "/history": "nav.history",
+  "/premium": "nav.premium",
+  "/admin": "nav.admin",
 };
 
 /** Breakpoint at which the sidebar stops being permanent. Matches shell.css. */
@@ -114,10 +125,21 @@ export default function AppShell() {
   const fullName = user?.full_name ?? "";
   const email = user?.email ?? "";
 
+  // An admin sees everything plus the admin panel; a normal user sees the
+  // sections an admin has left switched on for them. (The server enforces the
+  // same rule: a hidden link is a courtesy, not the protection.)
+  const isAdmin = user?.role === "admin";
+  const navItems = NAV_ITEMS.filter((item) => {
+    if (item.adminOnly) return isAdmin;
+    if (item.to === "/premium") return !isAdmin; // an offer to users, not an admin tool
+    if (item.feature && !isAdmin) return user?.permissions?.[item.feature] !== false;
+    return true;
+  });
+
   const navigation = (
     <nav className="shell__nav" aria-label={t("nav.primary")}>
       <ul>
-        {NAV_ITEMS.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <li key={item.to}>
@@ -130,6 +152,7 @@ export default function AppShell() {
               >
                 <Icon size={19} />
                 <span>{t(item.labelKey)}</span>
+                {item.badgeKey ? <span className="shell__nav-badge">{t(item.badgeKey)}</span> : null}
               </NavLink>
             </li>
           );

@@ -109,3 +109,27 @@ Dashboard with real data, History, and finishing work.
 | Chat layout | The chat fills the window: the question box is always on screen and the greeting is never scrolled away | `styles/chat.css`, `styles/shell.css`, `pages/Chat.tsx` |
 | Performance | Sections are loaded on demand; API responses are gzip-compressed; a document is indexed while the model calls run; prompts no longer send the document text twice | `App.tsx`, `main.py`, `services/document_processing.py` |
 | Fix | Reloading an inner page in development no longer bounces to the dashboard | `auth/AuthContext.tsx` |
+
+### Module 5, phase 2: a safe agreement
+
+| Area | Where it lives |
+| ---- | -------------- |
+| Seven templates: rent, property sale, vehicle sale, loan, employment, service, NDA | `backend/app/agreements/templates/` |
+| Risk rules, checked on every preview without AI (for example: stamp duty put on the seller, possession before full payment, cash payment, missing witnesses) | `backend/app/agreements/risk_rules.py`, rules beside each template |
+| Accepting a risk knowingly: a clause signed by that party; special terms signed by both | `renderer.py` |
+| Each party's own terms, consent tick boxes, drawn signatures for parties and witnesses, and what "final" requires | `service.py`, `frontend/src/features/agreements/components/ReviewAndSign.tsx`, `SignaturePad.tsx` |
+| Working out whose document is whose, strictly by name | `autofill.py` |
+| Assistant: fill or change the form from an instruction in English, Urdu or Roman Urdu | `assistant.py`, `components/AssistantBox.tsx` |
+| Live risk panel with "ask the chatbot about this" | `components/RiskPanel.tsx` |
+
+## Module 7 status
+
+Administration.
+
+| Area | What it does | Where it lives |
+| ---- | ------------ | -------------- |
+| Admin sign-in | A separate page, `/admin/login`; only an administrator gets in | `frontend/src/features/admin/AdminLoginPage.tsx`, `AdminRoute.tsx` |
+| Admin panel | System totals; create an account; make it a user or an administrator; disable or enable it; switch Documents, Chat and Agreements on or off for it; delete it with everything it owns | `frontend/src/features/admin/AdminPanelPage.tsx`, `backend/app/services/admin_service.py`, `backend/app/api/v1/admin.py` |
+| Enforcement | A disabled account is locked out at once; a switched-off section returns 403 on the server and disappears from the sidebar | `backend/app/api/deps.py` |
+| First administrator | `python -m scripts.create_admin you@example.com "Your Name"` | `backend/scripts/create_admin.py` |
+| Premium | A "coming soon" page for normal users, under History in the sidebar | `frontend/src/pages/Premium.tsx` |

@@ -12,8 +12,13 @@ A user signs in, uploads a legal document or a photo of one, and can then:
 - **ask about it**: a chat answers only from that document and cites the page; the same chat
   answers general questions about Pakistani law from a knowledge base of 104 statutes,
   40 judgment summaries and 10 practical guides, citing the section it used;
-- **draft from it**: an agreement generator fills a rent agreement, employment contract,
-  service agreement or NDA from the uploaded documents and exports it as Word or PDF.
+- **draft from it**: an agreement generator with seven agreement types used in Pakistan (rent,
+  property sale, vehicle sale, loan, employment, service, NDA). It fills the form from the
+  uploaded documents, checks the terms for risks while you type, makes each party read and
+  accept its own terms, takes on-screen signatures from the parties and witnesses, and
+  exports a Word file or PDF.
+
+Administrators have their own sign-in page and a panel to manage every account.
 
 Everything works in English, Urdu and Roman Urdu.
 
@@ -64,8 +69,9 @@ Everything works in English, Urdu and Roman Urdu.
 | 2 | Law chatbot: RAG over Pakistani law with citations, three languages | Done |
 | 3 | Documents: upload, text extraction, OCR, extracted details, chat over a document | Done |
 | 4 | Risk flagging: risky clauses with severity, quote, reason and advice | Done |
-| 5 | Agreement generator: templates, auto-fill from documents, Word/PDF export (spec-driven) | Done |
+| 5 | Agreement generator: seven templates, auto-fill, live risk check, consent, e-signatures, assistant, Word/PDF export (spec-driven) | Done |
 | 6 | Dashboard with real data, History, interface and performance finishing | Done |
+| 7 | Administration: separate admin sign-in, accounts, roles, per-section permissions | Done |
 
 ## Quick start
 
@@ -84,8 +90,21 @@ npm install
 npm run dev                            # http://localhost:5173
 ```
 
-The backend needs `backend/.env` (copy `backend/.env.example`) with a MongoDB address and a
-free Groq API key. Full instructions: [docs/setup.md](docs/setup.md).
+The backend needs `backend/.env` with a MongoDB address and a free Groq API key:
+
+```
+GROQ_API_KEY=gsk_your_key_here        # free, from https://console.groq.com/keys
+```
+
+Without the key the application still runs, but the chatbot, OCR of photos and the agreement
+assistant answer "unavailable". Full instructions: [docs/setup.md](docs/setup.md).
+
+### Signing in
+
+| Who | Page | How to get an account |
+| --- | ---- | --------------------- |
+| A user | http://localhost:5173/login | "Create an account" on the login page, or an administrator creates one |
+| An administrator | http://localhost:5173/admin/login | Once, from `backend/`: `python -m scripts.create_admin you@example.com "Your Name"` (asks for a password). After that, administrators are made in the admin panel. |
 
 ## Tests
 

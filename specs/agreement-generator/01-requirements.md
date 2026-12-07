@@ -1,7 +1,7 @@
 # Agreement Generator: Requirements
 
 **Feature folder:** `specs/agreement-generator/`
-**Status:** Phase 1 (R1 to R8) implemented. Phase 2 (R9 to R15) in progress; see `03-tasks.md`.
+**Status:** Implemented: Phase 1 (R1 to R8) and Phase 2 (R9 to R15). Every task in `03-tasks.md` is ticked and its test passes.
 **Depends on:** Module 1 (accounts, private data), Module 3 (uploaded documents and their extracted fields)
 
 ## 1. Purpose

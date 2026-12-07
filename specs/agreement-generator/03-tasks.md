@@ -105,16 +105,16 @@ when the code is written **and** its test passes.
 
 ## Frontend
 
-- [ ] **T19. Live risk panel with accept and "ask the chatbot"**
+- [x] **T19. Live risk panel with accept and "ask the chatbot"**
   - Files: `components/RiskPanel.tsx`, `AgreementEditorPage.tsx`, `pages/Chat.tsx`
   - Requirements: R10.3, R10.5, R10.6, R11.1
 
-- [ ] **T20. Review and sign: party terms, tick boxes, signature pads, finalise**
+- [x] **T20. Review and sign: party terms, tick boxes, signature pads, finalise**
   - Files: `components/ReviewAndSign.tsx`, `components/SignaturePad.tsx`, `AgreementEditorPage.tsx`
   - Requirements: R12, R13
 
-- [ ] **T21. Choice fields, automatic document roles, assistant box**
+- [x] **T21. Choice fields, automatic document roles, assistant box**
   - Files: `components/AgreementForm.tsx`, `components/AutofillPanel.tsx`, `components/AssistantBox.tsx`
   - Requirements: R9.2, R14, R15
 
-- [ ] **T22. Full test run, docs, tick this list**
+- [x] **T22. Full test run, docs, tick this list**

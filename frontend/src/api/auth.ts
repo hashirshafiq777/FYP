@@ -5,6 +5,10 @@ export interface User {
   full_name: string;
   email: string;
   role: "user" | "admin";
+  /** A disabled account cannot sign in. */
+  is_active?: boolean;
+  /** Sections an admin has left switched on for this account. */
+  permissions?: { documents: boolean; chat: boolean; agreements: boolean };
   created_at: string;
 }
 

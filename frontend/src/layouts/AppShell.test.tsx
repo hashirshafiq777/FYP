@@ -71,6 +71,8 @@ describe("AppShell navigation", () => {
       "/chat",
       "/agreements",
       "/history",
+      // Premium sits under History for normal users; the admin panel is not offered to them.
+      "/premium",
     ]);
   });
 

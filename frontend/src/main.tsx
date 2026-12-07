@@ -25,6 +25,7 @@ import "./styles/dashboard.css";
 import "./styles/chat.css";
 import "./styles/documents.css";
 import "./styles/history.css";
+import "./styles/admin.css";
 import "./features/agreements/agreements.css";
 
 const container = document.getElementById("root");

@@ -57,7 +57,7 @@ export default function AgreementForm({ template, values, errors, sources, disab
           "field",
           error ? "field--invalid" : "",
           source ? "field--autofilled" : "",
-          field.kind === "textarea" ? "agreement-form__wide" : "",
+          field.kind === "textarea" || field.kind === "choice" ? "agreement-form__wide" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -68,7 +68,21 @@ export default function AgreementForm({ template, values, errors, sources, disab
           {field.required ? null : <span className="agreement-form__optional"> ({t("agreements.editor.optional")})</span>}
         </label>
         <div className="field__control">
-          {field.kind === "textarea" ? (
+          {field.kind === "choice" ? (
+            // A question with fixed answers: only those answers can be given (R9.2).
+            <select
+              {...common}
+              className="field__input agreement-form__select"
+              value={value || field.default || ""}
+              onChange={(event) => onChange(field.key, event.target.value)}
+            >
+              {(field.options ?? []).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {pick(option.label, option.label_ur)}
+                </option>
+              ))}
+            </select>
+          ) : field.kind === "textarea" ? (
             <textarea
               {...common}
               className="field__input agreement-form__textarea"

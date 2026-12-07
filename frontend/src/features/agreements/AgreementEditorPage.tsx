@@ -13,6 +13,7 @@ import type { TranslationKey } from "../../i18n/en";
 import { useI18n } from "../../i18n/useI18n";
 import { apiErrorKey } from "../../lib/apiErrors";
 import {
+  askAssistant,
   autofillAgreement,
   createAgreement,
   deleteAgreement,
@@ -20,37 +21,55 @@ import {
   fetchAgreement,
   fetchTemplate,
   previewAgreement,
+  setConsent,
+  setSignature,
   updateAgreement,
   type AgreementDetail,
   type AgreementStatus,
   type ExportFormat,
   type FieldSource,
+  type PartyRole,
   type RenderedAgreement,
+  type SigningRole,
   type SourceRole,
   type TemplateDetail,
 } from "./api";
 import AgreementForm from "./components/AgreementForm";
 import AgreementPreview from "./components/AgreementPreview";
+import AssistantBox, { type AssistantTurn } from "./components/AssistantBox";
 import AutofillPanel, { type AutofillOutcome } from "./components/AutofillPanel";
+import ReviewAndSign from "./components/ReviewAndSign";
+import RiskPanel from "./components/RiskPanel";
 
 /** Wait this long after the last keystroke before asking for a new preview (R4.4). */
 const PREVIEW_DELAY_MS = 400;
-
-type Busy = "save" | "final" | "autofill" | "delete" | ExportFormat | null;
 
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
+/** A refused "final" names what is still missing in its error code. */
+function saveErrorKey(error: unknown): TranslationKey {
+  if (error instanceof ApiError && error.code?.startsWith("agreement_blocked_")) {
+    return "agreements.error.incomplete";
+  }
+  if (error instanceof ApiError && error.code === "invalid_signature") return "agreements.error.signature";
+  return apiErrorKey(error);
+}
+
 /**
- * The agreement editor: auto-fill, the form, a live preview, save and download.
+ * The agreement editor.
  *
- * Opened either for a new agreement (`/agreements/new/:templateId`) or for a
- * saved one (`/agreements/:agreementId`). The form values are the only state
- * that matters: the preview is asked from the server whenever they change, so
- * what is shown is always what would be downloaded.
+ *   assistant + auto-fill  ->  form  ->  live preview and live risk check
+ *                                         -> save -> review, consent, sign -> final -> download
  *
- * Spec: `specs/agreement-generator/` (R2 to R8).
+ * Opened for a new agreement (`/agreements/new/:templateId`) or a saved one
+ * (`/agreements/:agreementId`). The form values and the accepted risks are the
+ * only state that defines the text: the preview and the risk flags are asked
+ * from the server whenever they change, so what is shown is always what would
+ * be downloaded.
+ *
+ * Spec: `specs/agreement-generator/` (R2 to R15).
  */
 export default function AgreementEditorPage() {
   const { t, language } = useI18n();
@@ -58,32 +77,38 @@ export default function AgreementEditorPage() {
   const { templateId, agreementId } = useParams<{ templateId: string; agreementId: string }>();
 
   const [template, setTemplate] = useState<TemplateDetail | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(agreementId ?? null);
-  const [status, setStatus] = useState<AgreementStatus>("draft");
+  /** The agreement as last saved: consents, signatures and blockers live here. */
+  const [saved, setSaved] = useState<AgreementDetail | null>(null);
   const [title, setTitle] = useState("");
   const [values, setValues] = useState<Record<string, string>>({});
   const [sources, setSources] = useState<Record<string, FieldSource>>({});
+  const [acceptedRisks, setAcceptedRisks] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [rendered, setRendered] = useState<RenderedAgreement | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [documents, setDocuments] = useState<DocumentSummary[] | null>(null);
   const [outcome, setOutcome] = useState<AutofillOutcome | null>(null);
-  const [busy, setBusy] = useState<Busy>(null);
+  const [assistantTurn, setAssistantTurn] = useState<AssistantTurn | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const savedId = saved?.id ?? null;
+  const status: AgreementStatus = saved?.status ?? "draft";
 
   useDocumentTitle(
     template ? (language === "ur" ? template.title_ur : template.title) : t("agreements.documentTitle"),
   );
 
+  /** Take everything from the server's copy (after a load or a save). */
   const applySaved = useCallback((agreement: AgreementDetail) => {
-    setSavedId(agreement.id);
-    setStatus(agreement.status);
+    setSaved(agreement);
     setTitle(agreement.title);
     setValues(agreement.values);
     setSources(agreement.sources);
+    setAcceptedRisks(agreement.accepted_risks ?? []);
     setErrors(agreement.errors);
     setRendered(agreement.rendered);
     setDirty(false);
@@ -114,8 +139,6 @@ export default function AgreementEditorPage() {
     };
     void load();
     return () => controller.abort();
-    // A saved agreement is loaded once per id; saving a new one changes the URL
-    // to its id, and `savedId` already matching means there is nothing to reload.
   }, [agreementId, templateId, navigate, applySaved]);
 
   // The user's ready documents, for the auto-fill panel.
@@ -129,14 +152,14 @@ export default function AgreementEditorPage() {
     return () => controller.abort();
   }, []);
 
-  // ------------------------------------------------------------- live preview
+  // ----------------------------------------------- live preview and risk check
   const templateKey = template?.id ?? null;
   useEffect(() => {
     if (!templateKey) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setPreviewing(true);
-      previewAgreement(templateKey, values, controller.signal)
+      previewAgreement(templateKey, values, controller.signal, acceptedRisks)
         .then((result) => {
           setRendered(result.rendered);
           setErrors(result.errors);
@@ -150,7 +173,7 @@ export default function AgreementEditorPage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [templateKey, values]);
+  }, [templateKey, values, acceptedRisks]);
 
   // ------------------------------------------------------------------- editing
   const handleChange = useCallback((key: string, value: string) => {
@@ -162,6 +185,13 @@ export default function AgreementEditorPage() {
       void _removed;
       return rest;
     });
+    setDirty(true);
+  }, []);
+
+  const handleAcceptRisk = useCallback((flagId: string, accepted: boolean) => {
+    setAcceptedRisks((current) =>
+      accepted ? [...current.filter((id) => id !== flagId), flagId] : current.filter((id) => id !== flagId),
+    );
     setDirty(true);
   }, []);
 
@@ -191,7 +221,11 @@ export default function AgreementEditorPage() {
           });
           setDirty(true);
         }
-        setOutcome({ filled: entries.length, skipped: result.text_search === "skipped" });
+        setOutcome({
+          filled: entries.length,
+          skipped: result.text_search === "skipped",
+          unassigned: (result.unassigned ?? []).map((item) => item.document_title),
+        });
       } catch (err: unknown) {
         setError(apiErrorKey(err));
       } finally {
@@ -201,59 +235,97 @@ export default function AgreementEditorPage() {
     [template, values],
   );
 
-  // -------------------------------------------------------------------- saving
-  const save = useCallback(
-    async (nextStatus?: AgreementStatus): Promise<string | null> => {
-      if (!template) return null;
-      const payload = { title: title.trim(), values, sources };
-      const saved = savedId
-        ? await updateAgreement(savedId, { ...payload, ...(nextStatus ? { status: nextStatus } : {}) })
-        : await createAgreement({ template_id: template.id, ...payload });
-      // A new agreement cannot be created as final in one step.
-      const finalised =
-        !savedId && nextStatus === "final" ? await updateAgreement(saved.id, { status: "final" }) : saved;
-      applySaved(finalised);
-      if (!savedId) navigate(`/agreements/${finalised.id}`, { replace: true });
-      return finalised.id;
-    },
-    [template, title, values, sources, savedId, applySaved, navigate],
-  );
-
-  const runSave = useCallback(
-    async (kind: "save" | "final", nextStatus?: AgreementStatus) => {
-      setBusy(kind);
+  const handleAssistant = useCallback(
+    async (message: string) => {
+      if (!template) return;
+      setBusy("assistant");
       setError(null);
       try {
-        await save(nextStatus);
+        const result = await askAssistant(template.id, message, values);
+        if (result.changes.length > 0) {
+          setValues((current) => {
+            const next = { ...current };
+            for (const change of result.changes) next[change.field] = change.value;
+            return next;
+          });
+          setSources((current) => {
+            const next = { ...current };
+            for (const change of result.changes) {
+              if (change.source === "document" && change.document_id) {
+                next[change.field] = {
+                  document_id: change.document_id,
+                  document_title: change.document_title ?? "",
+                  method: "fields",
+                };
+              } else {
+                delete next[change.field];
+              }
+            }
+            return next;
+          });
+          setDirty(true);
+        }
+        setAssistantTurn(result);
       } catch (err: unknown) {
         setError(
-          err instanceof ApiError && err.code === "agreement_incomplete"
-            ? "agreements.error.incomplete"
-            : apiErrorKey(err),
+          err instanceof ApiError && err.code === "ai_unavailable" ? "chat.error.unavailable" : apiErrorKey(err),
         );
       } finally {
         setBusy(null);
       }
     },
-    [save],
+    [template, values],
   );
 
-  const handleDownload = useCallback(
-    async (format: ExportFormat) => {
-      setBusy(format);
-      setError(null);
-      try {
-        // What is downloaded must be what is on screen: save first if needed.
-        const id = dirty || !savedId ? await save() : savedId;
-        if (id) await downloadAgreement(id, format);
-      } catch (err: unknown) {
-        setError(apiErrorKey(err));
-      } finally {
-        setBusy(null);
-      }
+  // -------------------------------------------------------------------- saving
+  const save = useCallback(
+    async (nextStatus?: AgreementStatus): Promise<AgreementDetail | null> => {
+      if (!template) return null;
+      const payload = { title: title.trim(), values, sources, accepted_risks: acceptedRisks };
+      const result = savedId
+        ? await updateAgreement(savedId, { ...payload, ...(nextStatus ? { status: nextStatus } : {}) })
+        : await createAgreement({ template_id: template.id, ...payload });
+      applySaved(result);
+      if (!savedId) navigate(`/agreements/${result.id}`, { replace: true });
+      return result;
     },
-    [dirty, savedId, save],
+    [template, title, values, sources, acceptedRisks, savedId, applySaved, navigate],
   );
+
+  /** Run one action with the busy flag and one place for its error. */
+  const run = useCallback(async (name: string, action: () => Promise<unknown>) => {
+    setBusy(name);
+    setError(null);
+    try {
+      await action();
+    } catch (err: unknown) {
+      setError(saveErrorKey(err));
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  const handleDownload = (format: ExportFormat) =>
+    run(format, async () => {
+      // What is downloaded must be what is on screen: save first if needed.
+      const id = dirty || !savedId ? (await save())?.id : savedId;
+      if (id) await downloadAgreement(id, format);
+    });
+
+  const handleConsent = (party: PartyRole, accepted: boolean) =>
+    run(`consent_${party}`, async () => {
+      if (savedId) applySaved(await setConsent(savedId, party, accepted));
+    });
+
+  const handleSign = (role: SigningRole, name: string, image: string | null) =>
+    run(`sign_${role}`, async () => {
+      if (savedId) applySaved(await setSignature(savedId, role, name, image));
+    });
+
+  const handleStatus = (next: AgreementStatus) =>
+    run("final", async () => {
+      if (savedId) applySaved(await updateAgreement(savedId, { status: next }));
+    });
 
   const handleDelete = useCallback(async () => {
     if (!savedId) {
@@ -309,9 +381,10 @@ export default function AgreementEditorPage() {
   }
 
   const missingCount = rendered?.missing.length ?? 0;
-  const hasErrors = Object.keys(errors).length > 0;
-  const canFinalise = rendered !== null && missingCount === 0 && !hasErrors;
   const working = busy !== null;
+  // A final agreement is read-only until it is reopened: its consents and
+  // signatures were given for exactly this text.
+  const locked = status === "final";
 
   return (
     <div className="editor">
@@ -354,37 +427,14 @@ export default function AgreementEditorPage() {
 
         <div className="editor__actions">
           <Button
-            variant="secondary"
             size="sm"
             loading={busy === "save"}
             loadingLabel={t("agreements.editor.saving")}
             disabled={working && busy !== "save"}
-            onClick={() => void runSave("save")}
+            onClick={() => void run("save", () => save())}
           >
             {t("agreements.editor.save")}
           </Button>
-          {status === "final" ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={busy === "final"}
-              disabled={working && busy !== "final"}
-              onClick={() => void runSave("final", "draft")}
-            >
-              {t("agreements.editor.reopen")}
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              icon={<CheckCircleIcon size={16} />}
-              loading={busy === "final"}
-              disabled={!canFinalise || (working && busy !== "final")}
-              title={canFinalise ? undefined : t("agreements.editor.finaliseHint")}
-              onClick={() => void runSave("final", "final")}
-            >
-              {t("agreements.editor.finalise")}
-            </Button>
-          )}
           <Button
             variant="secondary"
             size="sm"
@@ -405,12 +455,7 @@ export default function AgreementEditorPage() {
           </Button>
           {confirmingDelete ? (
             <>
-              <Button
-                variant="danger"
-                size="sm"
-                loading={busy === "delete"}
-                onClick={() => void handleDelete()}
-              >
+              <Button variant="danger" size="sm" loading={busy === "delete"} onClick={() => void handleDelete()}>
                 {t("documents.detail.confirmDelete")}
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
@@ -432,29 +477,52 @@ export default function AgreementEditorPage() {
       </header>
 
       {error ? <Banner tone="error">{t(error)}</Banner> : null}
+      {locked ? <Banner tone="info">{t("agreements.editor.locked")}</Banner> : null}
 
       <div className="editor__grid">
         <div className="editor__form">
-          <AutofillPanel
-            template={template}
-            documents={documents}
-            busy={busy === "autofill"}
-            outcome={outcome}
-            onRun={(chosen) => void handleAutofill(chosen)}
-          />
+          {locked ? null : (
+            <>
+              <AssistantBox
+                busy={busy === "assistant"}
+                last={assistantTurn}
+                onAsk={(message) => void handleAssistant(message)}
+              />
+              <AutofillPanel
+                template={template}
+                documents={documents}
+                busy={busy === "autofill"}
+                outcome={outcome}
+                onRun={(chosen) => void handleAutofill(chosen)}
+              />
+            </>
+          )}
           <AgreementForm
             template={template}
             values={values}
             errors={errors}
             sources={sources}
-            disabled={busy === "autofill"}
+            disabled={locked || busy === "autofill" || busy === "assistant"}
             onChange={handleChange}
           />
         </div>
         <div className="editor__preview">
-          <AgreementPreview rendered={rendered} updating={previewing} />
+          <RiskPanel rendered={rendered} disabled={locked || working} onAccept={handleAcceptRisk} />
+          <AgreementPreview rendered={rendered} updating={previewing} signatures={dirty ? {} : (saved?.signatures ?? {})} />
         </div>
       </div>
+
+      <ReviewAndSign
+        template={template}
+        agreement={saved}
+        dirty={dirty}
+        busy={busy}
+        onConsent={(party, accepted) => void handleConsent(party, accepted)}
+        onSign={(role, name, image) => void handleSign(role, name, image)}
+        onRemoveSignature={(role) => void handleSign(role, "", null)}
+        onFinalise={() => void handleStatus("final")}
+        onReopen={() => void handleStatus("draft")}
+      />
     </div>
   );
 }

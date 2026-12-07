@@ -88,7 +88,12 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const [error, setError] = useState<TranslationKey | null>(null);
-  const [draft, setDraft] = useState<string | undefined>(undefined);
+  // "Ask the chatbot about this" (a risk flag in the agreement editor) arrives
+  // with the question already written, ready to send.
+  const [draft, setDraft] = useState<string | undefined>(() => {
+    const handed = (location.state as { draft?: unknown } | null)?.draft;
+    return typeof handed === "string" && handed.trim() ? handed : undefined;
+  });
   const [listOpen, setListOpen] = useState(false);
   // A file attached to the next question. It goes with that question only:
   // once it is sent, the conversation itself remembers the document.

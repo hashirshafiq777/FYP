@@ -136,7 +136,10 @@ export default function Login() {
       navigate(state.from ?? "/dashboard", { replace: true });
       return;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) {
+      if (error instanceof ApiError && error.code === "account_disabled") {
+        setBannerKey("login.disabled");
+        setValues((current) => ({ ...current, password: "" }));
+      } else if (error instanceof ApiError && error.status === 401) {
         // Never say *which* was wrong: that turns the form into an account
         // oracle. Keep the email, clear the password, put the cursor there.
         setBannerKey("login.failed");
@@ -162,6 +165,9 @@ export default function Login() {
       footer={
         <>
           {t("login.noAccount")} <Link to="/signup">{t("login.createAccount")}</Link>
+          <span className="auth__admin-link">
+            <Link to="/admin/login">{t("login.adminLogin")}</Link>
+          </span>
         </>
       }
     >

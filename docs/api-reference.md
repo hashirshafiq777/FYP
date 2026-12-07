@@ -331,4 +331,24 @@ After that, admins can manage roles through `PATCH /admin/users/{id}/role`.
 | ------ | ---- | ------- |
 | GET | `/dashboard` | The caller's counts, risk breakdown and recent items |
 
+### Agreements: safety (phase 2)
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| POST | `/agreements/preview` | Also returns `risks`, `risk_state` and each party's terms; send `accepted_risks` to see the effect of accepting one |
+| POST | `/agreements/assistant` | Fill or change the form from an instruction in the user's words |
+| POST | `/agreements/{id}/consent` | A party ticks or unticks "I have read and accept" |
+| POST | `/agreements/{id}/signatures` | Store or remove the drawn signature of a party or a witness |
+| PUT | `/agreements/{id}` with `status: "final"` | Refused with `agreement_blocked_<reason>` until nothing is missing, no risk is open, both parties consented and both signed |
+
+### Admin  *(administrators only)*
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| GET | `/admin/overview` | System totals |
+| GET | `/admin/users` | All accounts |
+| POST | `/admin/users` | Create an account, as a user or an administrator |
+| PATCH | `/admin/users/{id}` | Change name, role, `is_active`, or `permissions` (documents, chat, agreements) |
+| DELETE | `/admin/users/{id}` | Delete an account and everything it owns |
+
 The interactive reference for every route is served by the running backend at `/docs`.

@@ -124,10 +124,9 @@ describe("AgreementEditorPage", () => {
     // The empty preview shows blanks and says how many details are missing (R4.2).
     expect(await screen.findByText(/a monthly rent of __________/)).toBeTruthy();
     expect(screen.getByText("Required details still blank: 4. They show as a line in the text below.")).toBeTruthy();
-    // An incomplete agreement cannot be marked final (R2.4).
-    expect(
-      (screen.getByRole("button", { name: en["agreements.editor.finalise"] }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    // Accepting, signing and finalising wait until the agreement has been saved.
+    expect(screen.getByText(en["agreements.review.saveFirst"])).toBeTruthy();
+    expect(screen.queryByRole("button", { name: en["agreements.editor.finalise"] })).toBeNull();
 
     await user.type(screen.getByLabelText("Landlord's full name"), "Ali Raza");
     expect(await screen.findByText(/made between Ali Raza \(the "Landlord"\)/)).toBeTruthy();
@@ -211,6 +210,7 @@ describe("AgreementEditorPage", () => {
           party_2_name: { document_id: "d1", document_title: "CNIC - Bilal Ahmed", method: "fields" },
           party_2_cnic: { document_id: "d1", document_title: "CNIC - Bilal Ahmed", method: "fields" },
         },
+        accepted_risks: [],
       },
     ]);
   });
@@ -268,7 +268,7 @@ describe("AgreementEditorPage", () => {
     const user = userEvent.setup();
     mockApi({
       onUpdate: () =>
-        jsonResponse(422, { error: { code: "agreement_incomplete", message: "Fill every required field." } }),
+        jsonResponse(422, { error: { code: "agreement_blocked_open_risks", message: "Not ready to be final." } }),
     });
     renderEditor("/agreements/a1");
 
@@ -282,6 +282,165 @@ describe("AgreementEditorPage", () => {
     expect(screen.queryByText("agreements list")).toBeNull();
     await user.click(screen.getByRole("button", { name: en["documents.detail.confirmDelete"] }));
     expect(await screen.findByText("agreements list")).toBeTruthy();
+  });
+
+  it("shows risks as the form changes and lets the protected party accept one (R10, R11)", async () => {
+    setAccessToken("token");
+    const user = userEvent.setup();
+    const flag = {
+      id: "stamp_duty_on_seller",
+      severity: "medium",
+      protects: "party_1",
+      protects_label: "Landlord",
+      protects_label_ur: "مالک مکان",
+      status: "open",
+      blocks: true,
+      can_accept: true,
+      title: "Stamp duty on the sale deed is put on the Seller",
+      title_ur: "",
+      detail: "Stamp duty is normally paid by the Purchaser.",
+      detail_ur: "",
+      advice: "Change it to the Purchaser.",
+      advice_ur: "",
+      basis: "Stamp Act 1899, section 29(c).",
+      basis_ur: "",
+      question: "Stamp duty kaun deta hai?",
+      fields: ["monthly_rent"],
+    };
+    const previews: { accepted_risks: string[] }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/agreements/templates/rent_agreement")) return jsonResponse(200, RENT_TEMPLATE);
+        if (url.includes("/documents?")) return jsonResponse(200, { items: [], total: 0 });
+        if (url.endsWith("/agreements/preview")) {
+          const body = JSON.parse(String(init?.body)) as { values: Record<string, string>; accepted_risks: string[] };
+          previews.push(body);
+          const accepted = body.accepted_risks.includes(flag.id);
+          // The flag is raised only once a rent has been entered.
+          const risks = body.values.monthly_rent ? [{ ...flag, status: accepted ? "accepted" : "open", blocks: !accepted }] : [];
+          return jsonResponse(200, {
+            rendered: { ...rendered(body.values, []), risks, risk_state: risks.length === 0 ? "clear" : accepted ? "accepted" : "open" },
+            errors: {},
+          });
+        }
+        return jsonResponse(404, {});
+      }),
+    );
+    renderEditor("/agreements/new/rent_agreement");
+
+    // Nothing risky yet: the panel says so, in green.
+    expect(await screen.findByText(en["agreements.risk.clear"])).toBeTruthy();
+
+    // The moment the term is entered, the flag appears with its reason, basis and advice.
+    await user.type(await screen.findByLabelText("Monthly rent (Rs.)"), "45000");
+    expect(await screen.findByText("Stamp duty on the sale deed is put on the Seller")).toBeTruthy();
+    expect(screen.getByText("Risks to settle before this agreement can be final: 1")).toBeTruthy();
+    expect(screen.getByText("Protects the Landlord")).toBeTruthy();
+    expect(screen.getByText("Stamp Act 1899, section 29(c).")).toBeTruthy();
+    // A ready question is handed to the chatbot.
+    expect(screen.getByRole("link", { name: en["agreements.risk.ask"] }).getAttribute("href")).toBe("/chat");
+
+    // The protected party accepts it knowingly: the next preview carries the acceptance.
+    await user.click(screen.getByRole("checkbox", { name: /The Landlord understands this and accepts it/ }));
+    expect(await screen.findByText("Accepted by the Landlord")).toBeTruthy();
+    expect(await screen.findByText(en["agreements.risk.accepted"])).toBeTruthy();
+    expect(previews[previews.length - 1].accepted_risks).toEqual(["stamp_duty_on_seller"]);
+  });
+
+  it("shows each party its own terms and records a consent tick (R12)", async () => {
+    setAccessToken("token");
+    const user = userEvent.setup();
+    const agreement = savedAgreement({
+      blockers: ["consent_party_1", "consent_party_2", "signature_party_1", "signature_party_2"],
+      consents: { party_1: null, party_2: null },
+      signatures: {},
+    });
+    agreement.rendered = {
+      ...agreement.rendered,
+      party_1_terms: ["Let the Premises to the Tenant for 11 months."],
+      party_2_terms: ["Pay rent of Rs. 45,000 by day 5 of each month."],
+      signatures: [
+        { role: "party_1", label: "Landlord", name: "Ali Raza" },
+        { role: "party_2", label: "Tenant", name: "Bilal Ahmed" },
+        { role: "witness_1", label: "Witness of the Landlord", name: "" },
+        { role: "witness_2", label: "Witness of the Tenant", name: "" },
+      ],
+    };
+    const consents: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/agreements/templates/rent_agreement")) return jsonResponse(200, RENT_TEMPLATE);
+        if (url.includes("/documents?")) return jsonResponse(200, { items: [], total: 0 });
+        if (url.endsWith("/agreements/preview")) return jsonResponse(200, { rendered: agreement.rendered, errors: {} });
+        if (url.endsWith("/agreements/a1/consent")) {
+          consents.push(JSON.parse(String(init?.body)));
+          return jsonResponse(200, {
+            ...agreement,
+            consents: { party_1: "2026-12-08T10:10:00Z", party_2: null },
+            blockers: ["consent_party_2", "signature_party_1", "signature_party_2"],
+          });
+        }
+        if (url.endsWith("/agreements/a1")) return jsonResponse(200, agreement);
+        return jsonResponse(404, {});
+      }),
+    );
+    renderEditor("/agreements/a1");
+
+    // Two separate lists, one per party, each with its own tick box.
+    expect(await screen.findByText("Terms of the Landlord")).toBeTruthy();
+    expect(screen.getByText("Let the Premises to the Tenant for 11 months.")).toBeTruthy();
+    expect(screen.getByText("Terms of the Tenant")).toBeTruthy();
+    expect(screen.getByText("The Landlord must tick the box under their terms.")).toBeTruthy();
+    // Four signing places: both parties and one witness for each.
+    expect(screen.getByLabelText("Full name of the Witness of the Tenant")).toBeTruthy();
+    // It cannot be finalised yet.
+    expect(
+      (screen.getByRole("button", { name: en["agreements.editor.finalise"] }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    await user.click(screen.getByRole("checkbox", { name: /I, the Landlord, have read these terms/ }));
+    await waitFor(() => expect(consents).toEqual([{ party: "party_1", accepted: true }]));
+    await waitFor(() => expect(screen.queryByText("The Landlord must tick the box under their terms.")).toBeNull());
+    expect(screen.getByText("The Tenant must tick the box under their terms.")).toBeTruthy();
+  });
+
+  it("lets the assistant fill the form from an instruction and lists what it changed (R15)", async () => {
+    setAccessToken("token");
+    const user = userEvent.setup();
+    const asked: unknown[] = [];
+    mockApi();
+    const base = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: unknown, init?: RequestInit) => {
+        if (String(input).endsWith("/agreements/assistant")) {
+          asked.push(JSON.parse(String(init?.body)));
+          return jsonResponse(200, {
+            reply: "Tenant ka naam aur CNIC set kar diye hain.",
+            changes: [
+              { field: "party_2_name", label: "Tenant's full name", label_ur: "", value: "Bilal Ahmed", source: "assistant", document_id: null, document_title: null },
+              { field: "party_2_cnic", label: "CNIC number", label_ur: "", value: "42201-2222222-3", source: "document", document_id: "d1", document_title: "CNIC - Bilal Ahmed" },
+            ],
+          });
+        }
+        return base(input as RequestInfo, init);
+      }),
+    );
+    renderEditor("/agreements/new/rent_agreement");
+
+    await user.type(await screen.findByLabelText(en["agreements.assistant.label"]), "tenant ka naam Bilal Ahmed hai");
+    await user.click(screen.getByRole("button", { name: en["agreements.assistant.send"] }));
+
+    expect(await screen.findByText("Tenant ka naam aur CNIC set kar diye hain.")).toBeTruthy();
+    expect((screen.getByLabelText("Tenant's full name") as HTMLInputElement).value).toBe("Bilal Ahmed");
+    expect((screen.getByLabelText("CNIC number") as HTMLInputElement).value).toBe("42201-2222222-3");
+    // The value that came from a document says so, on the field and in the assistant's list.
+    expect(screen.getAllByText("From: CNIC - Bilal Ahmed").length).toBe(2);
+    expect(asked).toEqual([{ template_id: "rent_agreement", message: "tenant ka naam Bilal Ahmed hai", values: {} }]);
   });
 
   it("goes back to the list when the agreement does not exist", async () => {

@@ -118,7 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const tokens = await authApi.login(email, password);
       applyToken(tokens.access_token);
       try {
-        setUser(await authApi.fetchMe());
+        const me = await authApi.fetchMe();
+        setUser(me);
+        return me;
       } catch (error) {
         clearAuth();
         throw error;
