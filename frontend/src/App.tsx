@@ -1,20 +1,24 @@
+import { lazy } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 
-import { HistoryIcon } from "./components/icons";
 import AuthGate from "./auth/AuthGate";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import PublicOnlyRoute from "./auth/PublicOnlyRoute";
 import { useAuth } from "./auth/useAuth";
-import AgreementEditorPage from "./features/agreements/AgreementEditorPage";
-import AgreementsPage from "./features/agreements/AgreementsPage";
 import AppShell from "./layouts/AppShell";
-import Chat from "./pages/Chat";
-import ComingSoon from "./pages/ComingSoon";
-import Dashboard from "./pages/Dashboard";
-import Documents from "./pages/Documents";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
 import SignUp from "./pages/SignUp";
+
+// The signed-in sections are split into their own bundles, so the first paint
+// (the login page) does not download the chat, the documents page and the
+// agreement editor. AppShell shows a placeholder while a section's code loads.
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Documents = lazy(() => import("./pages/Documents"));
+const Chat = lazy(() => import("./pages/Chat"));
+const History = lazy(() => import("./pages/History"));
+const AgreementsPage = lazy(() => import("./features/agreements/AgreementsPage"));
+const AgreementEditorPage = lazy(() => import("./features/agreements/AgreementEditorPage"));
 
 /** `/` goes wherever the visitor belongs. */
 function RootRedirect() {
@@ -44,16 +48,7 @@ export default function App() {
             <Route path="/agreements" element={<AgreementsPage />} />
             <Route path="/agreements/new/:templateId" element={<AgreementEditorPage />} />
             <Route path="/agreements/:agreementId" element={<AgreementEditorPage />} />
-            <Route
-              path="/history"
-              element={
-                <ComingSoon
-                  titleKey="coming.history.title"
-                  bodyKey="coming.history.body"
-                  icon={<HistoryIcon size={24} />}
-                />
-              }
-            />
+            <Route path="/history" element={<History />} />
           </Route>
         </Route>
 

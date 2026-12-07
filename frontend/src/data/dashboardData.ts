@@ -1,33 +1,26 @@
 /**
- * Static dashboard data.
+ * Dashboard data.
  *
- * Everything here is a placeholder — only the signed-in user's name and email
- * come from the real API (`/auth/me`). The types are deliberately shaped like
- * the responses the backend will eventually return, and the whole thing is
- * served through an async `getDashboardData()` with a real delay, so:
+ * `getDashboardData()` asks the API for the signed-in user's own figures
+ * (`GET /dashboard`) and reshapes the answer into what the widgets consume.
  *
- *   - the loading skeletons are exercised on every visit, not just in theory;
- *   - swapping in a real `fetch` later means changing this one function body.
- *
- * Deliberately avoided: real laws, courts, statutes or any named jurisdiction.
- * The project has not settled on one, and inventing a citation in a legal tool
- * is worse than showing none.
+ * The fixtures below are for development only: `?demo=sample|empty|error|loading`
+ * on the dashboard URL (dev builds) shows each state of the page without
+ * needing an account full of data. They are never shown to a real user.
  */
 
+import { request } from "../api/client";
 import type { TranslationKey } from "../i18n/en";
 
-/** Flipped to `false` once the dashboard is wired to live endpoints. */
-export const USING_SAMPLE_DATA = true;
-
-/** How long the fake request takes. Matches a plausible real round-trip. */
+/** How long a demo request takes, so the loading skeletons can be seen. */
 const SIMULATED_LATENCY_MS = 700;
 
 // ------------------------------------------------------------------- types
 
 export type RiskLevel = "high" | "medium" | "low" | "none";
 export type DocumentStatus = "ready" | "processing" | "failed";
-export type DocumentKind = "contract" | "policy" | "scan" | "agreement";
-export type AgreementStatus = "draft" | "inReview" | "exported";
+export type DocumentKind = "contract" | "policy" | "scan" | "agreement" | "identity" | "other";
+export type AgreementStatus = "draft" | "inReview" | "exported" | "final";
 export type AgreementKind = "employment" | "nda" | "service" | "rental";
 /** Language of the *content*, independent of the UI language. */
 export type ContentLanguage = "en" | "ur";
@@ -96,7 +89,7 @@ export interface DashboardData {
 }
 
 /** Dev-only states, driven by `?demo=` so the QA cases are reachable. */
-export type DemoMode = "normal" | "empty" | "error" | "loading";
+export type DemoMode = "normal" | "sample" | "empty" | "error" | "loading";
 
 // -------------------------------------------------------------- fixtures
 
@@ -292,18 +285,123 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+// ------------------------------------------------------------ live data
+
+/** `GET /dashboard`, as `backend/app/schemas/dashboard.py` defines it. */
+interface ApiStat {
+  value: number;
+  this_week: number;
+}
+
+interface ApiDashboard {
+  stats: {
+    documents: ApiStat;
+    questions: ApiStat;
+    agreements: ApiStat;
+    high_risk_clauses: ApiStat;
+  };
+  risk: RiskBreakdown;
+  categories: { category: string; count: number; level: Exclude<RiskLevel, "none"> }[];
+  documents: {
+    id: string;
+    title: string;
+    language: string;
+    doc_type: string;
+    status: string;
+    risk_level: RiskLevel;
+    created_at: string;
+  }[];
+  conversations: { id: string; title: string; snippet: string; language: string; updated_at: string }[];
+  agreements: { id: string; template_id: string; title: string; status: "draft" | "final"; updated_at: string }[];
+}
+
+const CATEGORY_LABEL: Record<string, TranslationKey> = {
+  termination: "documents.risk.category.termination",
+  payment: "documents.risk.category.payment",
+  liability: "documents.risk.category.liability",
+  penalties: "documents.risk.category.penalties",
+  hidden_charges: "documents.risk.category.hidden_charges",
+  renewal: "documents.risk.category.renewal",
+  unilateral_changes: "documents.risk.category.unilateral_changes",
+  dispute_resolution: "documents.risk.category.dispute_resolution",
+};
+
+const DOCUMENT_KINDS: DocumentKind[] = ["contract", "policy", "scan", "agreement", "identity", "other"];
+
+const AGREEMENT_KIND: Record<string, AgreementKind> = {
+  rent_agreement: "rental",
+  employment_contract: "employment",
+  service_agreement: "service",
+  non_disclosure_agreement: "nda",
+};
+
+function documentStatus(status: string): DocumentStatus {
+  if (status === "ready" || status === "failed") return status;
+  return "processing"; // queued, extracting, ocr, indexing
+}
+
+/** Reshape the API answer into what the widgets consume. Exported for tests. */
+export function toDashboardData(api: ApiDashboard): DashboardData {
+  const stat = (
+    id: StatCard["id"],
+    labelKey: TranslationKey,
+    source: ApiStat,
+    tone: StatCard["tone"] = "neutral",
+  ): StatCard => ({ id, labelKey, value: source.value, trend: source.this_week, tone });
+
+  return {
+    stats: [
+      stat("documents", "dashboard.stat.documents", api.stats.documents),
+      stat("questions", "dashboard.stat.questions", api.stats.questions),
+      stat("agreements", "dashboard.stat.agreements", api.stats.agreements),
+      stat("highRisk", "dashboard.stat.highRisk", api.stats.high_risk_clauses, "warning"),
+    ],
+    risk: api.risk,
+    categories: api.categories.map((item) => ({
+      id: item.category,
+      labelKey: CATEGORY_LABEL[item.category] ?? "documents.risk.category.other",
+      count: item.count,
+      level: item.level,
+    })),
+    documents: api.documents.map((item) => ({
+      id: item.id,
+      name: item.title,
+      language: item.language === "ur" ? "ur" : "en",
+      kind: DOCUMENT_KINDS.includes(item.doc_type as DocumentKind) ? (item.doc_type as DocumentKind) : "other",
+      uploadedAt: item.created_at,
+      status: documentStatus(item.status),
+      risk: item.risk_level,
+    })),
+    conversations: api.conversations.map((item) => ({
+      id: item.id,
+      title: item.title,
+      snippet: item.snippet,
+      // Roman Urdu is written in Latin letters, so it is badged with English.
+      language: item.language === "ur" ? "ur" : "en",
+      updatedAt: item.updated_at,
+    })),
+    agreements: api.agreements.map((item) => ({
+      id: item.id,
+      kind: AGREEMENT_KIND[item.template_id] ?? "service",
+      title: item.title,
+      status: item.status,
+      updatedAt: item.updated_at,
+    })),
+  };
+}
+
 /**
- * Replace this body with a real request when the endpoint exists:
- *
- *   return request<DashboardData>("/dashboard", { auth: true, signal });
- *
- * Nothing else in the dashboard needs to change — the components consume
- * `DashboardData`, not this module's internals.
+ * The signed-in user's dashboard. `mode` is "normal" outside development; the
+ * other modes serve the fixtures above so each state of the page can be seen.
  */
 export async function getDashboardData(
   options: { mode?: DemoMode; signal?: AbortSignal } = {},
 ): Promise<DashboardData> {
   const { mode = "normal", signal } = options;
+
+  if (mode === "normal") {
+    return toDashboardData(await request<ApiDashboard>("/dashboard", { auth: true, signal }));
+  }
 
   if (mode === "loading") {
     // Never resolves: used to inspect the skeleton state.

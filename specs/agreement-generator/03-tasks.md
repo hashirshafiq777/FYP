@@ -64,5 +64,5 @@ when the code is written **and** its test passes.
 
 ## Finishing
 
-- [ ] **T12. Full test run, README entry, tick this list**
+- [x] **T12. Full test run, README entry, tick this list**
   - Backend `pytest`, frontend `tsc`, `oxlint`, `vitest`

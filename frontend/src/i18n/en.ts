@@ -191,6 +191,8 @@ export const en = {
   "docType.policy": "Policy",
   "docType.scan": "Scanned PDF",
   "docType.agreement": "Agreement",
+  "docType.identity": "Identity document",
+  "docType.other": "Document",
 
   "lang.en": "EN",
   "lang.ur": "UR",
@@ -229,20 +231,6 @@ export const en = {
   "time.days": "{count} d ago",
   "time.weeks": "{count} w ago",
 
-  // ------------------------------------------------------------ coming soon
-  "coming.documents.title": "Documents",
-  "coming.documents.body":
-    "Your uploaded contracts and policies will live here, with extraction and OCR status for each one.",
-  "coming.chat.title": "Chat",
-  "coming.chat.body":
-    "Ask questions about any document in English or Urdu and get answers that cite the page they came from.",
-  "coming.agreements.title": "Agreements",
-  "coming.agreements.body":
-    "Pick an agreement type, fill a guided form, and export a draft as DOCX or PDF.",
-  "coming.history.title": "History",
-  "coming.history.body":
-    "Everything you have asked and every document you have analysed, searchable in one place.",
-  "coming.badge": "In development",
 
   // ------------------------------------------------------------------ chat
   "chat.documentTitle": "Chat",
@@ -477,6 +465,23 @@ export const en = {
   "agreements.error.invalid_date": "Enter a real date.",
   "agreements.error.invalid_number": "Enter a number, digits only.",
   "agreements.error.incomplete": "Fill every required detail correctly before marking it final.",
+
+  // ---------------------------------------------------------------- history
+  "history.title": "History",
+  "history.subtitle": "Everything you have asked, uploaded and drafted, newest first.",
+  "history.search": "Search by name",
+  "history.filter.label": "Show",
+  "history.filter.all": "All",
+  "history.filter.conversations": "Questions",
+  "history.filter.documents": "Documents",
+  "history.filter.agreements": "Agreements",
+  "history.kind.conversation": "Conversation",
+  "history.kind.document": "Document",
+  "history.kind.agreement": "Agreement",
+  "history.empty.title": "Nothing here yet",
+  "history.empty.body": "Upload a document, ask a question or draft an agreement and it will appear here.",
+  "history.noMatch": "Nothing matches your search.",
+  "history.partial": "Part of your history could not be loaded. What is shown below is incomplete.",
 
   // ------------------------------------------------------------------- 404
   "notFound.documentTitle": "Page not found",

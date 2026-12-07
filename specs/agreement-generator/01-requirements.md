@@ -1,7 +1,7 @@
 # Agreement Generator: Requirements
 
 **Feature folder:** `specs/agreement-generator/`
-**Status:** Approved for implementation (progress in `03-tasks.md`)
+**Status:** Implemented. Every task in `03-tasks.md` is ticked and its test passes.
 **Depends on:** Module 1 (accounts, private data), Module 3 (uploaded documents and their extracted fields)
 
 ## 1. Purpose

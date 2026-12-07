@@ -11,7 +11,6 @@ import RiskOverview from "../components/dashboard/RiskOverview";
 import StatCards from "../components/dashboard/StatCards";
 import { useAuth } from "../auth/useAuth";
 import {
-  USING_SAMPLE_DATA,
   getDashboardData,
   type DashboardData,
   type DemoMode,
@@ -19,9 +18,9 @@ import {
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import { useI18n } from "../i18n/useI18n";
 
-const DEMO_MODES: DemoMode[] = ["empty", "error", "loading"];
+const DEMO_MODES: DemoMode[] = ["sample", "empty", "error", "loading"];
 
-/** `?demo=empty|error|loading`, honoured in dev builds only. */
+/** `?demo=sample|empty|error|loading`, honoured in dev builds only. */
 function useDemoMode(): DemoMode {
   const [searchParams] = useSearchParams();
   if (!import.meta.env.DEV) return "normal";
@@ -94,7 +93,7 @@ export default function Dashboard() {
           <p className="dash__sub">{t("dashboard.greetingSub")}</p>
         </div>
 
-        {USING_SAMPLE_DATA ? (
+        {demo === "sample" ? (
           <span className="sample-badge" title={t("common.sampleDataTitle")}>
             {t("common.sampleData")}
           </span>

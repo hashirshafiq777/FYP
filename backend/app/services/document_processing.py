@@ -131,6 +131,18 @@ async def _run(owner_id: str, document_id: str) -> None:
 
     full_text = "\n\n".join(page["text"] for page in pages)
 
+    # Embedding the text is CPU work and the model calls below are network waits,
+    # so the index is built in a worker thread at the same time rather than after.
+    index_task = asyncio.create_task(
+        asyncio.to_thread(
+            knowledge_service.index_document,
+            owner_id,
+            document_id,
+            record["title"],
+            [(page["page"], page["text"]) for page in pages],
+        )
+    )
+
     # 3. Key facts, for display now and for pre-filling agreements later. Best-effort.
     extracted = await field_extraction.extract(full_text)
 
@@ -171,13 +183,7 @@ async def _run(owner_id: str, document_id: str) -> None:
     #    a failed index is logged and does not fail the upload.
     indexed = False
     try:
-        await asyncio.to_thread(
-            knowledge_service.index_document,
-            owner_id,
-            document_id,
-            title,
-            [(page["page"], page["text"]) for page in pages],
-        )
+        await index_task
         indexed = True
     except Exception:  # noqa: BLE001
         logger.exception("Could not index document %s; it stays readable", document_id)

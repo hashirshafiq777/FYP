@@ -604,6 +604,7 @@
   color: var(--status-processing-text);
 }
 
+.tag--final,
 .tag--exported {
   background: var(--risk-low-bg);
   color: var(--risk-low-text);
@@ -802,4 +803,32 @@
 .table__muted {
   color: var(--text-secondary);
   white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ page heading */
+/* Title + one-line description at the top of a section page. */
+
+.page-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.page-head__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--text-primary);
+}
+
+:lang(ur) .page-head__title {
+  font-family: var(--font-urdu-display);
+  line-height: var(--leading-urdu-display);
+}
+
+.page-head__subtitle {
+  margin: 0;
+  max-inline-size: 70ch;
+  color: var(--text-secondary);
 }

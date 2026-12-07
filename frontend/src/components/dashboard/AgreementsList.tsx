@@ -21,6 +21,7 @@ const STATUS_LABEL: Record<AgreementSummary["status"], TranslationKey> = {
   draft: "agreementStatus.draft",
   inReview: "agreementStatus.inReview",
   exported: "agreementStatus.exported",
+  final: "agreements.status.final",
 };
 
 export default function AgreementsList({ agreements }: AgreementsListProps) {

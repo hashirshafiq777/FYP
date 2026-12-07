@@ -23,6 +23,8 @@ const KIND_LABEL: Record<DocumentSummary["kind"], TranslationKey> = {
   policy: "docType.policy",
   scan: "docType.scan",
   agreement: "docType.agreement",
+  identity: "docType.identity",
+  other: "docType.other",
 };
 
 const RISK_LABEL: Record<DocumentSummary["risk"], TranslationKey> = {

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import LanguageToggle from "../components/LanguageToggle";
+import Skeleton from "../components/Skeleton";
 import Logo from "../components/Logo";
 import UserMenu from "../components/UserMenu";
 import {
@@ -223,7 +224,17 @@ export default function AppShell() {
         </header>
 
         <main className="shell__main" id="main-content">
-          <Outlet />
+          {/* Sections are loaded on demand (see App.tsx); the shell stays put meanwhile. */}
+          <Suspense
+            fallback={
+              <div className="shell__loading" aria-busy="true">
+                <Skeleton width="40%" height="1.6rem" />
+                <Skeleton width="100%" height="9rem" style={{ marginBlockStart: "1rem" }} />
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
 
         <footer className="shell__footer">

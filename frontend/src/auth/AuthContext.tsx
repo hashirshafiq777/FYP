@@ -93,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authApi
       .fetchMe(controller.signal)
       .then((me) => {
-        if (mounted.current) setUser(me);
+        if (!controller.signal.aborted) setUser(me);
       })
       .catch(() => {
         // Expired, revoked or unreachable: start signed out rather than
@@ -101,7 +101,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!controller.signal.aborted) clearAuth();
       })
       .finally(() => {
-        if (mounted.current) setInitialising(false);
+        // Judged by THIS request, not by the component: in development React
+        // mounts effects twice, and the cancelled first request used to end
+        // the "checking" state early, bouncing a reload to the dashboard.
+        if (!controller.signal.aborted) setInitialising(false);
       });
 
     return () => {

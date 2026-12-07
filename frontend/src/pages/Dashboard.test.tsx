@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { setAccessToken } from "../api/client";
 
 import en from "../i18n/en";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -10,7 +12,7 @@ const LOAD_TIMEOUT = { timeout: 4000 };
 
 describe("Dashboard", () => {
   it("shows skeletons while loading, then the real widgets", async () => {
-    const { container } = renderWithProviders(<Dashboard />, { route: "/dashboard" });
+    const { container } = renderWithProviders(<Dashboard />, { route: "/dashboard?demo=sample" });
 
     // Busy regions and shimmering placeholders are present up front.
     expect(container.querySelectorAll(".skeleton").length).toBeGreaterThan(0);
@@ -26,7 +28,7 @@ describe("Dashboard", () => {
   });
 
   it("renders all seven content blocks", async () => {
-    renderWithProviders(<Dashboard />, { route: "/dashboard" });
+    renderWithProviders(<Dashboard />, { route: "/dashboard?demo=sample" });
     await screen.findByRole("table", undefined, LOAD_TIMEOUT);
 
     // 1 greeting, 2 quick actions, 3 stats, 4 risk, 5 documents, 6 chats, 7 agreements
@@ -39,13 +41,72 @@ describe("Dashboard", () => {
     expect(screen.getByText(en["dashboard.agreements.title"])).toBeTruthy();
   });
 
-  it("marks the figures as sample data", async () => {
-    renderWithProviders(<Dashboard />, { route: "/dashboard" });
+  it("marks demo figures as sample data", async () => {
+    renderWithProviders(<Dashboard />, { route: "/dashboard?demo=sample" });
     expect(screen.getByText(en["common.sampleData"])).toBeTruthy();
   });
 
-  it("pairs every status and risk chip with a text label, never colour alone", async () => {
+  it("shows the signed-in user's real figures from the API, without a sample badge", async () => {
+    setAccessToken("token");
+    const api = {
+      stats: {
+        documents: { value: 3, this_week: 1 },
+        questions: { value: 12, this_week: 0 },
+        agreements: { value: 1, this_week: 1 },
+        high_risk_clauses: { value: 2, this_week: 2 },
+      },
+      risk: { high: 2, medium: 1, low: 0 },
+      categories: [
+        { category: "termination", count: 2, level: "high" },
+        { category: "something_new", count: 1, level: "medium" },
+      ],
+      documents: [
+        { id: "d1", title: "Gulshan lease", language: "en", doc_type: "agreement", status: "ready", risk_level: "high", created_at: "2026-12-08T10:00:00Z" },
+        { id: "d2", title: "شناختی کارڈ", language: "ur", doc_type: "identity", status: "ocr", risk_level: "none", created_at: "2026-12-07T10:00:00Z" },
+      ],
+      conversations: [
+        { id: "c1", title: "Notice period?", snippet: "Two months notice is needed.", language: "roman-ur", updated_at: "2026-12-08T10:00:00Z" },
+      ],
+      agreements: [
+        { id: "a1", template_id: "rent_agreement", title: "Gulshan house", status: "final", updated_at: "2026-12-08T10:00:00Z" },
+      ],
+    };
+    const spy = vi.fn(async (input: unknown, init?: RequestInit) =>
+      String(input).endsWith("/dashboard")
+        ? new Response(JSON.stringify(api), { status: init?.method === "POST" ? 405 : 200, headers: { "Content-Type": "application/json" } })
+        : new Response("{}", { status: 404 }),
+    );
+    vi.stubGlobal("fetch", spy);
+
     renderWithProviders(<Dashboard />, { route: "/dashboard" });
+    const table = await screen.findByRole("table", undefined, LOAD_TIMEOUT);
+
+    expect(screen.queryByText(en["common.sampleData"])).toBeNull();
+    // Stat cards carry the real counts and this week's additions.
+    const documentsCard = screen.getByText(en["dashboard.stat.documents"]).closest(".stat");
+    expect(documentsCard?.textContent).toContain("3");
+    expect(documentsCard?.textContent).toContain("+1 this week");
+
+    // Recent documents: statuses are folded into ready / processing / failed.
+    expect(within(table).getByText("Gulshan lease")).toBeTruthy();
+    expect(within(table).getByText(en["docType.identity"])).toBeTruthy();
+    expect(within(table).getAllByText(en["status.processing"]).length).toBe(1);
+    expect(within(table).getAllByText(en["risk.high"]).length).toBe(1);
+
+    // Risk categories use the application's own labels; an unknown one becomes "Other".
+    expect(screen.getByText(en["documents.risk.category.termination"])).toBeTruthy();
+    expect(screen.getByText(en["documents.risk.category.other"])).toBeTruthy();
+
+    expect(screen.getByText("Two months notice is needed.")).toBeTruthy();
+    expect(screen.getByText("Gulshan house").closest("li")?.textContent).toContain(en["agreements.status.final"]);
+    expect(screen.getByText("Gulshan house").closest("li")?.textContent).toContain(en["agreementType.rental"]);
+
+    const headers = (spy.mock.calls[0]?.[1]?.headers ?? {}) as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer token");
+  });
+
+  it("pairs every status and risk chip with a text label, never colour alone", async () => {
+    renderWithProviders(<Dashboard />, { route: "/dashboard?demo=sample" });
     await screen.findByRole("table", undefined, LOAD_TIMEOUT);
 
     const table = screen.getByRole("table");
@@ -61,7 +122,7 @@ describe("Dashboard", () => {
   });
 
   it("renders user content with dir=auto so Urdu names are not mangled", async () => {
-    renderWithProviders(<Dashboard />, { route: "/dashboard" });
+    renderWithProviders(<Dashboard />, { route: "/dashboard?demo=sample" });
     await screen.findByRole("table", undefined, LOAD_TIMEOUT);
 
     const urduDoc = screen.getAllByText("کرایہ نامہ — اسکین شدہ.pdf")[0];
@@ -110,7 +171,7 @@ describe("Dashboard", () => {
   });
 
   it("does not render table rows as if they were clickable", async () => {
-    renderWithProviders(<Dashboard />, { route: "/dashboard" });
+    renderWithProviders(<Dashboard />, { route: "/dashboard?demo=sample" });
     await screen.findByRole("table", undefined, LOAD_TIMEOUT);
 
     const rows = screen.getByRole("table").querySelectorAll("tbody tr");

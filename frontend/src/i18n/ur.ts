@@ -201,6 +201,8 @@ const ur: Dictionary = {
   "docType.policy": "پالیسی",
   "docType.scan": "اسکین شدہ پی ڈی ایف",
   "docType.agreement": "ایگریمنٹ",
+  "docType.identity": "شناختی دستاویز",
+  "docType.other": "دستاویز",
 
   "lang.en": "EN",
   "lang.ur": "UR",
@@ -239,20 +241,6 @@ const ur: Dictionary = {
   "time.days": "{count} دن پہلے",
   "time.weeks": "{count} ہفتے پہلے",
 
-  // ------------------------------------------------------------ coming soon
-  "coming.documents.title": "دستاویزات",
-  "coming.documents.body":
-    "آپ کی اپ لوڈ کردہ دستاویزات یہاں ہوں گی، ہر ایک کے متن نکالنے اور OCR کی حالت کے ساتھ۔",
-  "coming.chat.title": "گفتگو",
-  "coming.chat.body":
-    "کسی بھی دستاویز کے بارے میں انگریزی یا اردو میں پوچھیں اور ایسے جواب پائیں جو اپنے صفحے کا حوالہ دیں۔",
-  "coming.agreements.title": "معاہدے",
-  "coming.agreements.body":
-    "معاہدے کی قسم چنیں، رہنمائی والا فارم بھریں، اور مسودہ DOCX یا PDF میں برآمد کریں۔",
-  "coming.history.title": "تاریخچہ",
-  "coming.history.body":
-    "آپ کے تمام سوالات اور تجزیہ شدہ دستاویزات، ایک ہی جگہ تلاش کے قابل۔",
-  "coming.badge": "زیرِ تعمیر",
 
   // ------------------------------------------------------------------ chat
   "chat.documentTitle": "گفتگو",
@@ -485,6 +473,23 @@ const ur: Dictionary = {
   "agreements.error.invalid_date": "درست تاریخ لکھیں۔",
   "agreements.error.invalid_number": "صرف ہندسوں میں عدد لکھیں۔",
   "agreements.error.incomplete": "حتمی قرار دینے سے پہلے ہر لازمی تفصیل درست بھریں۔",
+
+  // ---------------------------------------------------------------- history
+  "history.title": "تاریخچہ",
+  "history.subtitle": "جو کچھ آپ نے پوچھا، اپ لوڈ کیا اور تیار کیا، سب سے نیا پہلے۔",
+  "history.search": "نام سے تلاش کریں",
+  "history.filter.label": "دکھائیں",
+  "history.filter.all": "سب",
+  "history.filter.conversations": "سوالات",
+  "history.filter.documents": "دستاویزات",
+  "history.filter.agreements": "معاہدے",
+  "history.kind.conversation": "گفتگو",
+  "history.kind.document": "دستاویز",
+  "history.kind.agreement": "معاہدہ",
+  "history.empty.title": "ابھی یہاں کچھ نہیں",
+  "history.empty.body": "کوئی دستاویز اپ لوڈ کریں، سوال پوچھیں یا معاہدہ بنائیں، وہ یہاں نظر آئے گا۔",
+  "history.noMatch": "آپ کی تلاش سے کچھ نہیں ملا۔",
+  "history.partial": "آپ کے تاریخچے کا کچھ حصہ لوڈ نہیں ہو سکا۔ نیچے دکھائی گئی فہرست نامکمل ہے۔",
 
   // ------------------------------------------------------------------- 404
   "notFound.documentTitle": "صفحہ نہیں ملا",
