@@ -47,7 +47,7 @@ def test_docx_and_pdf_say_what_the_preview_says() -> None:
 
     # Both parties and two witnesses can sign.
     for where in (cells, pdf_text):
-        assert "Landlord" in where and "Tenant" in where and "Witness 2" in where and "Ali Raza" in where
+        assert "Landlord" in where and "Witness of the Tenant" in where and "Ali Raza" in where
 
 
 def test_file_name_uses_safe_characters_only() -> None:

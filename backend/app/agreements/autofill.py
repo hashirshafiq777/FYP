@@ -19,6 +19,7 @@ import json
 import logging
 import re
 from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any, Literal
 
 from app.agreements import validation
@@ -26,12 +27,16 @@ from app.agreements.templates.base import Field, Template
 from app.ai import llm
 from app.ai.llm import LLMUnavailable, Message
 from app.api.deps import CurrentUser
+from bson import ObjectId
+
 from app.core.errors import DocumentNotReadyError
 from app.services import document_service
 
 logger = logging.getLogger("app.agreements.autofill")
 
 Role = Literal["party_1", "party_2", "general"]
+# What a caller may ask for: "auto" lets `resolve_role` decide (design section 15).
+RequestedRole = Literal["party_1", "party_2", "general", "auto"]
 Method = Literal["fields", "text"]
 TextSearch = Literal["done", "skipped", "not_needed"]
 
@@ -84,7 +89,13 @@ TEXT
 @dataclass
 class Source:
     document_id: str
-    role: Role
+    role: RequestedRole
+
+
+@dataclass
+class Unassigned:
+    document_id: str
+    document_title: str
 
 
 @dataclass
@@ -99,6 +110,42 @@ class Suggestion:
 class AutofillResult:
     values: dict[str, Suggestion]
     text_search: TextSearch
+    # "auto" documents that matched neither party: nothing is taken from them.
+    unassigned: list[Unassigned] = dataclass_field(default_factory=list)
+
+
+# ------------------------------------------------------- whose document is it
+
+_TITLES = {"mr", "mrs", "ms", "miss", "dr", "mst", "syed", "sayed", "haji", "hafiz"}
+_IDENTITY_KINDS = {"cnic", "passport", "driving_licence", "birth_certificate"}
+
+
+def _name_words(name: str) -> set[str]:
+    words = re.findall(r"[^\W\d_]+", name.lower())
+    return {word for word in words if word not in _TITLES and len(word) > 1}
+
+
+def names_match(left: str, right: str) -> bool:
+    """Strict on purpose: every word of the shorter name must be in the longer one,
+    and there must be at least two words to compare. A wrong match would put one
+    person's CNIC number under another person's name.
+    """
+    a, b = _name_words(left), _name_words(right)
+    shorter, longer = (a, b) if len(a) <= len(b) else (b, a)
+    return len(shorter) >= 2 and shorter <= longer
+
+
+def resolve_role(template: Template, record: dict[str, Any], values: dict[str, str]) -> Role | None:
+    """The role of a document sent as "auto". None: an identity document we cannot place."""
+    stored = _stored_fields(record)
+    is_identity = record.get("detected_kind") in _IDENTITY_KINDS or record.get("doc_type") == "identity"
+    if stored.get("first_party") or stored.get("second_party") or not is_identity:
+        return "general"
+    person = stored.get("full_name", "")
+    for role, key in (("party_1", template.signatory_1), ("party_2", template.signatory_2)):
+        if person and values.get(key) and names_match(person, values[key]):
+            return role  # type: ignore[return-value]
+    return None
 
 
 # ------------------------------------------------------------- pass 1: fields
@@ -131,7 +178,7 @@ def _from_stored_fields(template: Template, record: dict[str, Any], role: Role, 
     stored = _stored_fields(record)
     found: dict[str, str] = {}
     for item in template.fields:
-        if item.key in taken:
+        if item.key in taken or item.kind == "choice":
             continue
         for key in _candidate_keys(item, role):
             value = validation.normalise(item.kind, stored.get(key, ""))
@@ -172,7 +219,7 @@ def _wanted(template: Template, role: Role, taken: set[str]) -> list[Field]:
     """Form fields worth asking the model about for a document in this role."""
     wanted: list[Field] = []
     for item in template.fields:
-        if item.key in taken or item.key == "special_terms":
+        if item.key in taken or item.key == "special_terms" or item.kind == "choice":
             continue
         if role in ("party_1", "party_2"):
             if item.party == role:
@@ -258,13 +305,20 @@ async def autofill(
     exist (R3.9).
     """
     records: list[tuple[dict[str, Any], Role]] = []
+    unassigned: list[Unassigned] = []
     for source in sources[:MAX_SOURCES]:
         record = await document_service.get_owned_record(current_user, source.document_id)
         if record.get("status") != "ready":
             raise DocumentNotReadyError()
-        records.append((record, source.role))
+        role = resolve_role(template, record, existing) if source.role == "auto" else source.role
+        if role is None:
+            # We will not guess whose identity document this is (R14.2).
+            unassigned.append(Unassigned(str(record["_id"]), str(record.get("title") or "")))
+            continue
+        records.append((record, role))
 
     # Keys that must not be touched: what the user typed, then what is found.
+    # (A choice always has a value - its default - so it is never a target.)
     taken = {key for key, value in existing.items() if value}
     suggestions: dict[str, Suggestion] = {}
 
@@ -296,4 +350,34 @@ async def autofill(
         text_search = "done"
         accept(found, record, "text")
 
-    return AutofillResult(values=suggestions, text_search=text_search)
+    return AutofillResult(values=suggestions, text_search=text_search, unassigned=unassigned)
+
+
+async def autofill_named_parties(current_user: CurrentUser, template: Template, values: dict[str, str]) -> dict[str, Suggestion]:
+    """Fill each named party's remaining details from the user's own identity documents.
+
+    Used by the assistant after it sets a party's name (R15.3). Only stored
+    fields are used (no model call), and only documents whose person's name
+    matches a party's name strictly.
+    """
+    from app.db.mongo import get_documents_collection
+
+    cursor = (
+        get_documents_collection()
+        .find(
+            {"owner_id": ObjectId(current_user.id), "status": "ready", "doc_type": "identity"},
+            {"pages": 0, "risk": 0},
+        )
+        .sort("created_at", -1)
+        .limit(50)
+    )
+    taken = {key for key, value in values.items() if value}
+    found: dict[str, Suggestion] = {}
+    async for record in cursor:
+        role = resolve_role(template, record, values)
+        if role not in ("party_1", "party_2"):
+            continue
+        for key, value in _from_stored_fields(template, record, role, taken).items():
+            taken.add(key)
+            found[key] = Suggestion(value, str(record["_id"]), str(record.get("title") or ""), "fields")
+    return found

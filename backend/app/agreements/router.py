@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel
 
+from app.agreements import assistant as assistant_module
 from app.agreements import autofill as autofill_module
 from app.agreements import service, validation
 from app.agreements.schemas import (
@@ -18,9 +19,15 @@ from app.agreements.schemas import (
     AgreementDetail,
     AgreementPublic,
     AgreementUpdate,
+    AssistantChange,
+    AssistantRequest,
+    AssistantResponse,
     AutofillRequest,
     AutofillResponse,
     AutofillSuggestion,
+    ConsentRequest,
+    SignRequest,
+    UnassignedDocument,
     PreviewRequest,
     PreviewResponse,
     TemplateDetail,
@@ -91,6 +98,40 @@ async def autofill(payload: AutofillRequest, current_user: CurrentUserDep) -> Au
             for key, suggestion in result.values.items()
         },
         text_search=result.text_search,
+        unassigned=[
+            UnassignedDocument(document_id=item.document_id, document_title=item.document_title)
+            for item in result.unassigned
+        ],
+    )
+
+
+@router.post(
+    "/assistant",
+    response_model=AssistantResponse,
+    summary="Fill or change the form from an instruction in the user's own words",
+    responses={
+        404: {"description": "No such template."},
+        503: {"description": "The language model could not answer right now."},
+    },
+)
+async def assistant(payload: AssistantRequest, current_user: CurrentUserDep) -> AssistantResponse:
+    template = service.require_template(payload.template_id)
+    values, _ = validation.clean_values(template, payload.values)
+    result = await assistant_module.run(current_user, template, values, payload.message)
+    return AssistantResponse(
+        reply=result.reply,
+        changes=[
+            AssistantChange(
+                field=change.field,
+                label=change.label,
+                label_ur=change.label_ur,
+                value=change.value,
+                source=change.source,  # type: ignore[arg-type]
+                document_id=change.document_id,
+                document_title=change.document_title,
+            )
+            for change in result.changes
+        ],
     )
 
 
@@ -101,7 +142,7 @@ async def autofill(payload: AutofillRequest, current_user: CurrentUserDep) -> Au
     responses={404: {"description": "No such template."}},
 )
 async def preview(payload: PreviewRequest, _: CurrentUserDep) -> PreviewResponse:
-    return service.preview(payload.template_id, payload.values)
+    return service.preview(payload.template_id, payload.values, payload.accepted_risks)
 
 
 # ----------------------------------------------------------------------- CRUD
@@ -145,6 +186,29 @@ async def update_agreement(
     agreement_id: str, payload: AgreementUpdate, current_user: CurrentUserDep
 ) -> AgreementDetail:
     return await service.update_agreement(current_user, agreement_id, payload)
+
+
+@router.post(
+    "/{agreement_id}/consent",
+    response_model=AgreementDetail,
+    summary="A party ticks or unticks 'I have read and accept'",
+    responses={404: {"description": "No such agreement, or it belongs to someone else."}},
+)
+async def set_consent(agreement_id: str, payload: ConsentRequest, current_user: CurrentUserDep) -> AgreementDetail:
+    return await service.set_consent(current_user, agreement_id, payload)
+
+
+@router.post(
+    "/{agreement_id}/signatures",
+    response_model=AgreementDetail,
+    summary="Store or remove the signature of a party or a witness",
+    responses={
+        404: {"description": "No such agreement, or it belongs to someone else."},
+        422: {"description": "The signature is not a drawn PNG image with a name."},
+    },
+)
+async def set_signature(agreement_id: str, payload: SignRequest, current_user: CurrentUserDep) -> AgreementDetail:
+    return await service.set_signature(current_user, agreement_id, payload)
 
 
 @router.delete(

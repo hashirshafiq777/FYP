@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-FieldKind = Literal["text", "textarea", "date", "number", "money", "cnic"]
+FieldKind = Literal["text", "textarea", "date", "number", "money", "cnic", "choice"]
 Party = Literal["party_1", "party_2"]
+
+if TYPE_CHECKING:  # the rule type lives with the rules; templates only carry them
+    from app.agreements.risk_rules import Rule
 
 _PLACEHOLDER = re.compile(r"\{([a-z0-9_]+)\}")
 
@@ -23,6 +26,15 @@ class Section:
     key: str
     title: str
     title_ur: str
+
+
+@dataclass(frozen=True)
+class Option:
+    """One allowed answer of a `choice` field. `label` is what the agreement prints."""
+
+    value: str
+    label: str
+    label_ur: str
 
 
 @dataclass(frozen=True)
@@ -45,6 +57,12 @@ class Field:
     source: str | None = None
     hint: str = ""
     hint_ur: str = ""
+    # For kind="choice": the allowed answers, and the one used until the user picks.
+    options: tuple[Option, ...] = ()
+    default: str = ""
+
+    def option(self, value: str) -> Option | None:
+        return next((item for item in self.options if item.value == value), None)
 
 
 @dataclass(frozen=True)
@@ -58,6 +76,8 @@ class Clause:
     heading: str
     body: str
     requires: tuple[str, ...] = ()
+    # Roles ("party_1", "party_2") that sign directly under this clause.
+    sign: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -83,6 +103,12 @@ class Template:
     # Field keys whose values name the two signatories.
     signatory_1: str = "party_1_name"
     signatory_2: str = "party_2_name"
+    # Risk rules checked while the form is filled (see risk_rules.py).
+    rules: tuple["Rule", ...] = ()
+    # What each party undertakes, shown separately on the consent screen.
+    # Sentences with the same {placeholders} as the clauses.
+    party_1_terms: tuple[str, ...] = ()
+    party_2_terms: tuple[str, ...] = ()
     _by_key: dict[str, Field] = field(default_factory=dict, compare=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -97,7 +123,9 @@ class Template:
 
     def placeholders(self) -> set[str]:
         """Every `{key}` used anywhere in the text of the agreement."""
-        text = " ".join([self.preamble, *(clause.body for clause in self.clauses)])
+        text = " ".join(
+            [self.preamble, *(clause.body for clause in self.clauses), *self.party_1_terms, *self.party_2_terms]
+        )
         return set(_PLACEHOLDER.findall(text))
 
 
@@ -191,7 +219,13 @@ ENTIRE_AGREEMENT = Clause(
     "only in writing signed by both parties.",
 )
 
-SPECIAL_TERMS = Clause("Special terms", "{special_terms}.", requires=("special_terms",))
+# Terms the parties add themselves are signed by both, directly under the clause.
+SPECIAL_TERMS = Clause(
+    "Special terms agreed by both parties",
+    "{special_terms}.",
+    requires=("special_terms",),
+    sign=("party_1", "party_2"),
+)
 
 
 def agreement_fields(section: str = "agreement") -> tuple[Field, ...]:
@@ -219,4 +253,44 @@ def special_terms_field(section: str) -> Field:
         required=False,
         hint="Optional. Written into the agreement exactly as typed.",
         hint_ur="اختیاری۔ معاہدے میں بالکل ویسے ہی لکھی جائیں گی۔",
+    )
+
+
+def witness_fields(section: str = "witnesses") -> tuple[Field, ...]:
+    """One witness for each party: asked by every template (R9.3)."""
+    return (
+        Field("witness_1_name", "Witness of the first party: full name", "فریق اول کے گواہ کا پورا نام", section, required=False),
+        Field(
+            "witness_1_cnic",
+            "Witness of the first party: CNIC number",
+            "فریق اول کے گواہ کا شناختی کارڈ نمبر",
+            section,
+            kind="cnic",
+            required=False,
+        ),
+        Field("witness_2_name", "Witness of the second party: full name", "فریق دوم کے گواہ کا پورا نام", section, required=False),
+        Field(
+            "witness_2_cnic",
+            "Witness of the second party: CNIC number",
+            "فریق دوم کے گواہ کا شناختی کارڈ نمبر",
+            section,
+            kind="cnic",
+            required=False,
+        ),
+    )
+
+
+WITNESS_SECTION = Section("witnesses", "Witnesses", "گواہ")
+
+
+def payer_field(key: str, label: str, label_ur: str, section: str, *, default: Party, party_1: str, party_1_ur: str, party_2: str, party_2_ur: str) -> Field:
+    """A "who pays this?" question with the two parties as its only answers."""
+    return Field(
+        key,
+        label,
+        label_ur,
+        section,
+        kind="choice",
+        options=(Option("party_1", party_1, party_1_ur), Option("party_2", party_2, party_2_ur)),
+        default=default,
     )

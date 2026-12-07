@@ -21,6 +21,9 @@ async def test_templates_are_listed_and_described(client: httpx.AsyncClient, api
     assert listing.status_code == 200, listing.text
     assert [item["id"] for item in listing.json()] == [
         "rent_agreement",
+        "property_sale_agreement",
+        "vehicle_sale_agreement",
+        "loan_agreement",
         "employment_contract",
         "service_agreement",
         "non_disclosure_agreement",
@@ -41,6 +44,8 @@ async def test_templates_are_listed_and_described(client: httpx.AsyncClient, api
         "party": "party_2",
         "hint": "Format: 12345-1234567-1",
         "hint_ur": "طریقہ: 12345-1234567-1",
+        "options": [],
+        "default": "",
     }
 
     assert (await client.get(f"{api}/agreements/templates/nope", headers=alice["headers"])).status_code == 404
@@ -73,7 +78,7 @@ async def test_preview_renders_without_saving_and_reports_bad_values(
 # ---------------------------------------------------------- save and finalise
 
 
-async def test_draft_can_be_saved_incomplete_then_completed_and_finalised(
+async def test_draft_can_be_saved_incomplete_then_completed(
     client: httpx.AsyncClient, api: str, alice: dict
 ) -> None:
     created = await create(client, api, alice, values={"party_1_name": "Ali Raza", "party_2_name": "Bilal Ahmed"})
@@ -87,7 +92,7 @@ async def test_draft_can_be_saved_incomplete_then_completed_and_finalised(
     # R2.4: an incomplete agreement cannot be marked final.
     early = await client.put(f"{api}/agreements/{agreement_id}", headers=alice["headers"], json={"status": "final"})
     assert early.status_code == 422
-    assert early.json()["error"]["code"] == "agreement_incomplete"
+    assert early.json()["error"]["code"] == "agreement_blocked_missing_details"
 
     completed = await client.put(
         f"{api}/agreements/{agreement_id}",
@@ -98,24 +103,17 @@ async def test_draft_can_be_saved_incomplete_then_completed_and_finalised(
                 "party_2_name": {"document_id": str(ObjectId()), "document_title": "CNIC - Bilal", "method": "fields"},
                 "security_deposit": {"document_id": str(ObjectId()), "document_title": "Old lease", "method": "text"},
             },
-            "status": "final",
         },
     )
     assert completed.status_code == 200, completed.text
     body = completed.json()
-    assert body["status"] == "final" and body["missing_count"] == 0 and body["errors"] == {}
+    assert body["status"] == "draft" and body["missing_count"] == 0 and body["errors"] == {}
+    # Complete, but not yet safe to finalise: see test_signing.py for the rest of the road.
+    assert "missing_details" not in body["blockers"] and "consent_party_1" in body["blockers"]
     assert "Rs. 45,000" in " ".join(clause["text"] for clause in body["rendered"]["clauses"])
     # R5.4: the source is remembered, but only for a field that has a value.
     assert list(body["sources"]) == ["party_2_name"]
     assert body["sources"]["party_2_name"]["document_title"] == "CNIC - Bilal"
-
-    # Removing a required value from a final agreement makes it a draft again.
-    reopened = await client.put(
-        f"{api}/agreements/{agreement_id}",
-        headers=alice["headers"],
-        json={"values": {**RENT_VALUES, "monthly_rent": ""}},
-    )
-    assert reopened.json()["status"] == "draft" and reopened.json()["missing_count"] == 1
 
     # A title the user sets is kept when the values change.
     renamed = await client.put(f"{api}/agreements/{agreement_id}", headers=alice["headers"], json={"title": "Gulshan house"})

@@ -14,7 +14,11 @@ from app.agreements.templates.base import (
     party_description,
     party_fields,
     special_terms_field,
+    witness_fields,
 )
+from app.agreements.risk_rules import Rule, number
+from app.agreements.templates.base import WITNESS_SECTION
+from app.agreements.templates.common_rules import witnesses_missing
 
 RENT_AGREEMENT = Template(
     id="rent_agreement",
@@ -33,6 +37,7 @@ RENT_AGREEMENT = Template(
         Section("property", "Property", "جائیداد"),
         Section("money", "Rent and deposit", "کرایہ اور ڈپازٹ"),
         Section("terms", "Period and other terms", "مدت اور دیگر شرائط"),
+        WITNESS_SECTION,
     ),
     fields=(
         *agreement_fields(),
@@ -85,6 +90,7 @@ RENT_AGREEMENT = Template(
             kind="number",
         ),
         special_terms_field("terms"),
+        *witness_fields(),
     ),
     preamble=(
         "This Rent Agreement is made at {agreement_place} on {agreement_date} between "
@@ -158,5 +164,78 @@ RENT_AGREEMENT = Template(
         SPECIAL_TERMS,
         ENTIRE_AGREEMENT,
         GOVERNING_LAW,
+    ),
+    party_1_terms=(
+        'Let the Premises at {property_address} to the Tenant for {term_months} months from {start_date}.',
+        'Give a signed receipt for every payment of rent.',
+        'Carry out major and structural repairs not caused by the Tenant.',
+        "Give {notice_period_days} days' written notice before ending the agreement.",
+    ),
+    party_2_terms=(
+        'Pay rent of {monthly_rent} in advance by day {rent_due_day} of each month.',
+        'Pay the utility bills for the period of the tenancy.',
+        'Not sub-let the Premises or make structural changes without written consent.',
+        "Give {notice_period_days} days' written notice before leaving, and hand back the Premises in good condition.",
+    ),
+    rules=(
+        Rule(
+            id='deposit_over_three_months',
+            severity='medium',
+            protects='party_2',
+            when=lambda v: bool(number(v, "security_deposit") and number(v, "monthly_rent") and number(v, "security_deposit") > 3 * number(v, "monthly_rent")),
+            title="The security deposit is more than three months' rent",
+            title_ur='سیکیورٹی ڈپازٹ تین ماہ کے کرائے سے زیادہ ہے',
+            detail='A large deposit is money the Tenant may struggle to get back at the end of the tenancy.',
+            detail_ur='بڑا ڈپازٹ ایسی رقم ہے جسے کرایہ داری کے اختتام پر واپس لینا کرایہ دار کے لیے مشکل ہو سکتا ہے۔',
+            advice="Agree a deposit of two or three months' rent, and keep the receipt.",
+            advice_ur='دو یا تین ماہ کے کرائے کے برابر ڈپازٹ طے کریں اور رسید سنبھال کر رکھیں۔',
+            question='Kiraye ke makan ka security deposit kitna hona chahiye aur wapas kaise milta hai?',
+            fields=('security_deposit', 'monthly_rent'),
+            acceptance="The Tenant confirms that he knows the security deposit is more than three months' rent, and that he has agreed to it of his own free will.",
+        ),
+        Rule(
+            id='rent_increase_over_ten_percent',
+            severity='medium',
+            protects='party_2',
+            when=lambda v: (number(v, "annual_increase_percent") or 0) > 10,
+            title='The yearly rent increase is more than 10%',
+            title_ur='سالانہ کرائے میں اضافہ 10 فیصد سے زیادہ ہے',
+            detail='An increase above 10% a year is higher than is usual, and the rent can become unaffordable within a few renewals.',
+            detail_ur='سالانہ 10 فیصد سے زیادہ اضافہ عام شرح سے زیادہ ہے، اور چند تجدیدوں میں کرایہ برداشت سے باہر ہو سکتا ہے۔',
+            advice='Agree an increase of 10% a year or less.',
+            advice_ur='سالانہ 10 فیصد یا اس سے کم اضافہ طے کریں۔',
+            question='Kiraya har saal kitna barhaya ja sakta hai?',
+            fields=('annual_increase_percent',),
+            acceptance='The Tenant confirms that he knows the agreed yearly increase is more than 10%, and that he has agreed to it of his own free will.',
+        ),
+        Rule(
+            id='short_notice',
+            severity='medium',
+            protects='party_2',
+            when=lambda v: number(v, "notice_period_days") is not None and number(v, "notice_period_days") < 30,
+            title='The notice period is shorter than 30 days',
+            title_ur='نوٹس کی مدت 30 دن سے کم ہے',
+            detail='With a short notice the Tenant may be asked to leave before another place can be found.',
+            detail_ur='کم نوٹس کی صورت میں کرایہ دار کو دوسری جگہ ملنے سے پہلے ہی مکان خالی کرنے کو کہا جا سکتا ہے۔',
+            advice="Agree at least 30 days' notice for both sides.",
+            advice_ur='دونوں طرف کے لیے کم از کم 30 دن کا نوٹس طے کریں۔',
+            question='Makan malik kirayedar ko kitne din ke notice par nikal sakta hai?',
+            fields=('notice_period_days',),
+            acceptance='The Tenant confirms that he knows the notice period is shorter than 30 days, and that he has agreed to it of his own free will.',
+        ),
+        Rule(
+            id='rent_day_invalid',
+            severity='high',
+            protects='party_2',
+            when=lambda v: number(v, "rent_due_day") is not None and not 1 <= number(v, "rent_due_day") <= 28,
+            title='The rent day is not a day from 1 to 28',
+            title_ur='کرائے کی تاریخ 1 سے 28 کے درمیان نہیں',
+            detail='Some months do not have this day, so it would be unclear when the rent is late.',
+            detail_ur='کچھ مہینوں میں یہ تاریخ نہیں ہوتی، اس لیے واضح نہیں رہے گا کہ کرایہ کب تاخیر سے ہے۔',
+            advice='Choose a day from 1 to 28.',
+            advice_ur='1 سے 28 تک کوئی تاریخ منتخب کریں۔',
+            fields=('rent_due_day',),
+        ),
+        witnesses_missing(),
     ),
 )

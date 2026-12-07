@@ -14,7 +14,11 @@ from app.agreements.templates.base import (
     party_description,
     party_fields,
     special_terms_field,
+    witness_fields,
 )
+from app.agreements.risk_rules import Rule, number
+from app.agreements.templates.base import WITNESS_SECTION
+from app.agreements.templates.common_rules import witnesses_missing
 
 SERVICE_AGREEMENT = Template(
     id="service_agreement",
@@ -33,6 +37,7 @@ SERVICE_AGREEMENT = Template(
         Section("work", "The work", "کام"),
         Section("money", "Fee and payment", "معاوضہ اور ادائیگی"),
         Section("terms", "Other terms", "دیگر شرائط"),
+        WITNESS_SECTION,
     ),
     fields=(
         *agreement_fields(),
@@ -62,6 +67,7 @@ SERVICE_AGREEMENT = Template(
         ),
         Field("notice_period_days", "Notice to end the agreement (days)", "معاہدہ ختم کرنے کا نوٹس (دن)", "terms", kind="number"),
         special_terms_field("terms"),
+        *witness_fields(),
     ),
     preamble=(
         "This Service Agreement is made at {agreement_place} on {agreement_date} between "
@@ -113,5 +119,30 @@ SERVICE_AGREEMENT = Template(
         SPECIAL_TERMS,
         ENTIRE_AGREEMENT,
         GOVERNING_LAW,
+    ),
+    party_1_terms=(
+        'Pay the Service Provider a total fee of {amount}.',
+        'Pay for work properly done up to the end date if the agreement is ended early.',
+    ),
+    party_2_terms=(
+        'Carry out the agreed work with reasonable skill and care, starting on {start_date}.',
+        'Correct, at no extra charge, any part of the work that does not match what was agreed.',
+        "Keep the Client's confidential information private.",
+    ),
+    rules=(
+        Rule(
+            id='no_completion_date',
+            severity='low',
+            protects='party_1',
+            when=lambda v: not v.get("end_date"),
+            title='No completion date is set',
+            title_ur='کام مکمل ہونے کی کوئی تاریخ مقرر نہیں',
+            detail='Without a date there is no point at which the work is late, so delay is hard to act on.',
+            detail_ur='تاریخ کے بغیر یہ طے نہیں ہوتا کہ کام کب تاخیر کا شکار ہے، اس لیے تاخیر پر کارروائی مشکل ہے۔',
+            advice='Enter the date by which the work must be finished.',
+            advice_ur='وہ تاریخ درج کریں جب تک کام مکمل ہونا ضروری ہے۔',
+            fields=('end_date',),
+        ),
+        witnesses_missing(),
     ),
 )

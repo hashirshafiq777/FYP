@@ -73,32 +73,32 @@ when the code is written **and** its test passes.
 
 ## Backend
 
-- [ ] **T13. Choice fields, witness fields, three new templates**
+- [x] **T13. Choice fields, witness fields, three new templates**
   - Files: `templates/base.py`, `templates/property_sale_agreement.py`, `vehicle_sale_agreement.py`, `loan_agreement.py`, `registry.py`, `validation.py`, `renderer.py`
   - Requirements: R9.1, R9.2, R9.3
   - Test: `tests/agreements/test_templates_and_rendering.py`
 
-- [ ] **T14. Risk rules and their evaluation**
+- [x] **T14. Risk rules and their evaluation**
   - Files: `risk_rules.py`, rules in each template file, `renderer.py`, `schemas.py`
   - Requirements: R10.1 to R10.7, R11.1 to R11.4
   - Test: `tests/agreements/test_risk_rules.py`
 
-- [ ] **T15. Party terms and consent**
+- [x] **T15. Party terms and consent**
   - Files: `templates/*.py` (terms), `renderer.py`, `service.py`, `router.py`
   - Requirements: R12.1 to R12.3
   - Test: `tests/agreements/test_signing.py`
 
-- [ ] **T16. Signatures, staleness rule, finalising conditions, export**
+- [x] **T16. Signatures, staleness rule, finalising conditions, export**
   - Files: `service.py`, `router.py`, `schemas.py`, `exporter.py`
   - Requirements: R13.1 to R13.5, R11.3
   - Test: `tests/agreements/test_signing.py`, `tests/agreements/test_export.py`
 
-- [ ] **T17. Automatic party detection in auto-fill**
+- [x] **T17. Automatic party detection in auto-fill**
   - Files: `autofill.py`
   - Requirements: R14.1, R14.2
   - Test: `tests/agreements/test_autofill.py`
 
-- [ ] **T18. Assistant**
+- [x] **T18. Assistant**
   - Files: `assistant.py`, `router.py`, `schemas.py`
   - Requirements: R15.1 to R15.5
   - Test: `tests/agreements/test_assistant.py`

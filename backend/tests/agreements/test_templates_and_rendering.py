@@ -33,9 +33,9 @@ RENT_VALUES = {
 # ----------------------------------------------------------- T1: templates (R1, R2.1, R2.2)
 
 
-def test_the_four_templates_are_offered() -> None:
-    ids = [template.id for template in all_templates()]
-    assert ids == ["rent_agreement", "employment_contract", "service_agreement", "non_disclosure_agreement"]
+def test_the_phase_one_templates_are_offered() -> None:
+    ids = {template.id for template in all_templates()}
+    assert {"rent_agreement", "employment_contract", "service_agreement", "non_disclosure_agreement"} <= ids
     assert get_template("spaceship_lease") is None
 
 
@@ -129,7 +129,12 @@ def test_complete_rent_agreement_reads_correctly() -> None:
     assert 'Gulshan-e-Iqbal, Karachi (the "Premises")' in text
     assert "{" not in text and "[[" not in text and "__" not in text
 
-    assert [signature.role for signature in rendered.signatures] == ["Landlord", "Tenant", "Witness 1", "Witness 2"]
+    assert [signature.label for signature in rendered.signatures] == [
+        "Landlord",
+        "Tenant",
+        "Witness of the Landlord",
+        "Witness of the Tenant",
+    ]
     assert rendered.signatures[0].name == "Ali Raza" and rendered.signatures[2].name == ""
     assert "not legal advice" in rendered.notice  # R7.1
 
@@ -138,7 +143,8 @@ def test_optional_clauses_are_dropped_and_numbering_has_no_gaps() -> None:
     template = get_template("rent_agreement")
     without = renderer.render(template, RENT_VALUES)
     headings = [clause.heading for clause in without.clauses]
-    assert "Security deposit" not in headings and "Rent increase" not in headings and "Special terms" not in headings
+    assert "Security deposit" not in headings and "Rent increase" not in headings
+    assert not any(heading.startswith("Special terms") for heading in headings)
     assert [clause.number for clause in without.clauses] == list(range(1, len(without.clauses) + 1))
 
     with_extras = renderer.render(
@@ -150,7 +156,7 @@ def test_optional_clauses_are_dropped_and_numbering_has_no_gaps() -> None:
     assert [clause.number for clause in with_extras.clauses] == list(range(1, len(with_extras.clauses) + 1))
     deposit = next(clause for clause in with_extras.clauses if clause.heading == "Security deposit")
     assert "Rs. 90,000" in deposit.text
-    special = next(clause for clause in with_extras.clauses if clause.heading == "Special terms")
+    special = next(clause for clause in with_extras.clauses if clause.heading.startswith("Special terms"))
     assert special.text == "No pets are allowed."  # one full stop, not two
 
 
@@ -172,7 +178,10 @@ def test_missing_required_values_show_as_blanks_and_optional_phrases_vanish() ->
 @pytest.mark.parametrize("template", all_templates(), ids=lambda t: t.id)
 def test_every_template_renders_cleanly_when_fully_filled(template) -> None:
     samples = {"date": "2026-03-15", "number": "12", "money": "50000", "cnic": "42101-1234567-1"}
-    values = {item.key: samples.get(item.kind, f"Sample {item.label}") for item in template.fields}
+    values = {
+        item.key: item.default if item.kind == "choice" else samples.get(item.kind, f"Sample {item.label}")
+        for item in template.fields
+    }
     rendered = renderer.render(template, values)
 
     assert rendered.missing == []

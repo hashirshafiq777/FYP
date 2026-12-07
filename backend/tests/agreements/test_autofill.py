@@ -228,3 +228,64 @@ def test_a_value_must_really_be_in_the_document() -> None:
     assert not appears_in("Muhammad Aslam", text)
     assert not appears_in("42101-7654321-1", text)
     assert not appears_in("5", text)  # a single character proves nothing
+
+
+# ------------------------------------------------- T17: whose document is it (R14)
+
+
+async def add_identity(account: dict, name: str, cnic: str, title: str | None = None) -> str:
+    from app.db.mongo import get_documents_collection
+
+    document_id = await add_document(
+        account,
+        title=title or f"CNIC - {name}",
+        fields=[
+            {"key": "full_name", "label": "Name", "value": name},
+            {"key": "cnic_number", "label": "CNIC", "value": cnic},
+            {"key": "current_address", "label": "Address", "value": f"House of {name}, Karachi"},
+        ],
+    )
+    await get_documents_collection().update_one(
+        {"_id": ObjectId(document_id)}, {"$set": {"doc_type": "identity", "detected_kind": "cnic"}}
+    )
+    return document_id
+
+
+async def test_auto_role_matches_documents_to_parties_by_name_and_never_guesses(
+    client: httpx.AsyncClient, api: str, alice: dict, model: dict
+) -> None:
+    landlord = await add_identity(alice, "Mr. Ali Raza", "42101-1111111-1")
+    tenant = await add_identity(alice, "BILAL AHMED KHAN", "42201-2222222-3")
+    stranger = await add_identity(alice, "Chaudhry Nisar", "42301-9999999-9")
+    lease = await add_document(
+        alice, title="Old lease", text=OLD_LEASE_TEXT,
+        fields=[{"key": "property_address", "label": "Property", "value": "House 12, Block 5, Gulshan-e-Iqbal, Karachi"}],
+    )
+
+    response = await autofill(
+        client, api, alice,
+        [{"document_id": doc, "role": "auto"} for doc in (stranger, tenant, landlord, lease)],
+        values={"party_1_name": "Ali Raza", "party_2_name": "Bilal Ahmed"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    got = {key: item["value"] for key, item in body["values"].items()}
+
+    # Each person's CNIC went under the right party, whatever order the documents came in.
+    assert got["party_1_cnic"] == "42101-1111111-1" and got["party_2_cnic"] == "42201-2222222-3"
+    assert got["party_2_address"] == "House of BILAL AHMED KHAN, Karachi"
+    # A non-identity document is general background.
+    assert got["property_address"] == "House 12, Block 5, Gulshan-e-Iqbal, Karachi"
+    # The identity card that matches nobody is reported, and nothing was taken from it (R14.2).
+    assert body["unassigned"] == [{"document_id": stranger, "document_title": "CNIC - Chaudhry Nisar"}]
+    assert "42301-9999999-9" not in got.values()
+
+
+def test_name_matching_is_strict() -> None:
+    from app.agreements.autofill import names_match
+
+    assert names_match("Mr. Ali Raza", "ali raza")
+    assert names_match("Bilal Ahmed", "BILAL AHMED KHAN")  # every word of the shorter name is in the longer
+    assert not names_match("Ali Raza", "Ali Khan")
+    assert not names_match("Ali", "Ali Raza")  # one word is not enough to identify a person
+    assert not names_match("", "Ali Raza")

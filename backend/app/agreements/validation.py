@@ -95,6 +95,12 @@ def clean_values(template: Template, values: dict[str, object]) -> tuple[dict[st
     errors: dict[str, str] = {}
     for item in template.fields:
         raw = values.get(item.key)
+        if item.kind == "choice":
+            # A choice always has a value: the user's pick if it is one of the
+            # options, otherwise the template's default (R9.2).
+            picked = _clean(raw)
+            cleaned[item.key] = picked if item.option(picked) else item.default
+            continue
         if raw is None:
             continue
         normalised = normalise(item.kind, raw)
