@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import ContractPreview from "../components/ContractPreview";
 import LanguageToggle from "../components/LanguageToggle";
 import Logo from "../components/Logo";
+import ScalesEmblem from "../components/ScalesEmblem";
 import { useI18n } from "../i18n/useI18n";
 import type { TranslationKey } from "../i18n/en";
 
@@ -91,6 +92,17 @@ export default function AuthLayout({ title, subtitle, children, footer }: AuthLa
         </header>
 
         <main className="auth__main" id="main-content">
+          {/* The invitation above the form, on the same ink-blue band as the
+              signed-in pages' headers. */}
+          <div className="auth__emblem reveal">
+            <ScalesEmblem size={132} />
+          </div>
+
+          <div className="auth__hero reveal">
+            <p className="auth__hero-title">{t("auth.hero.title")}</p>
+            <p className="auth__hero-body">{t("auth.hero.body")}</p>
+          </div>
+
           <div className="auth__card reveal">
             <div className="auth__card-head">
               <h1 className="auth__title">{title}</h1>

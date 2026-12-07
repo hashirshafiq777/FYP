@@ -43,6 +43,8 @@ const ur: Dictionary = {
   "language.switchTo": "{language} میں تبدیل کریں",
 
   // ------------------------------------------------------------- auth panel
+  "auth.hero.title": "آپ کا قانونی ساتھی حاضر ہے۔",
+  "auth.hero.body": "دستخط سے پہلے پڑھیں، پرکھیں اور پوچھیں، اردو یا انگریزی میں۔",
   "auth.panel.eyebrow": "دو زبانوں میں قانونی وضاحت",
   "auth.panel.heading": "جس پر دستخط کر رہے ہیں، اسے سمجھیں۔",
   "auth.panel.body":

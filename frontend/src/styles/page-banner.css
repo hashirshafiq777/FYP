@@ -79,3 +79,92 @@
 .chat__list-head .chat__list-close:hover {
   background: rgb(255 255 255 / 12%);
 }
+
+/* ------------------------------------------------------------------ sign in
+   The invitation above the sign-in form. */
+
+.auth__hero {
+  margin-block-end: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  color: var(--text-inverse);
+  background:
+    radial-gradient(22rem 14rem at 100% 0%, rgb(44 89 121 / 45%), transparent 65%),
+    var(--ink-950);
+  border: 1px solid var(--border-inverse);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.auth__hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  color: var(--text-inverse);
+}
+
+.auth__hero-body {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: rgb(255 255 255 / 72%);
+}
+
+:lang(ur) .auth__hero-title {
+  font-family: var(--font-urdu-display);
+  line-height: var(--leading-urdu-display);
+}
+
+/* The brass scales above the invitation. */
+
+.auth__emblem {
+  display: grid;
+  place-items: center;
+  margin-block-end: var(--space-5);
+}
+
+.scales-emblem {
+  filter: drop-shadow(0 6px 10px rgb(154 107 18 / 28%));
+}
+
+/* A laptop screen: a smaller emblem, so the form still fits without scrolling. */
+@media (max-height: 56rem) {
+  .auth__emblem {
+    margin-block-end: var(--space-3);
+  }
+
+  .scales-emblem {
+    inline-size: 5.25rem;
+    block-size: 5.25rem;
+  }
+}
+
+/* On a short screen the form matters more than the ornament. */
+@media (max-height: 42rem) {
+  .auth__emblem {
+    display: none;
+  }
+}
+
+/* The sign-in column starts at the top instead of floating in the middle of a
+   tall page, so the form sits high and is reachable without scrolling. On a
+   wide screen the emblem moves up beside the language switch. */
+
+.auth__main {
+  justify-content: flex-start;
+  padding-block-start: var(--space-2);
+}
+
+@media (min-width: 60rem) {
+  .auth__emblem {
+    margin-block-start: -3rem;
+  }
+}
+
+.auth__hero {
+  padding-block: var(--space-4);
+}
+
+.auth__card {
+  padding-block: var(--space-6);
+}

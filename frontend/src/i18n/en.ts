@@ -34,6 +34,8 @@ export const en = {
   "language.switchTo": "Switch to {language}",
 
   // ------------------------------------------------------------- auth panel
+  "auth.hero.title": "Your legal companion is here.",
+  "auth.hero.body": "Read it, check it and ask about it, in English or Urdu, before you sign.",
   "auth.panel.eyebrow": "Bilingual legal clarity",
   "auth.panel.heading": "Understand what you are signing.",
   "auth.panel.body":
