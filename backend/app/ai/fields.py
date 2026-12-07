@@ -171,7 +171,7 @@ async def extract(text: str) -> Extracted | None:
     body = text.strip()
     if not body:
         return None
-    prompt = _PROMPT.replace("KINDS", " | ".join(DOCUMENT_KINDS)).replace("TEXT", body[:MAX_PROMPT_CHARS])
+    prompt = _PROMPT.replace("KINDS", " | ".join(DOCUMENT_KINDS)).replace("\nTEXT\n", f"\n{body[:MAX_PROMPT_CHARS]}\n")
     try:
         reply, _ = await llm.generate(
             [Message(role="user", content=prompt)], temperature=0.0, max_tokens=2048

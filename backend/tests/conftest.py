@@ -104,6 +104,7 @@ async def client(test_app: None) -> AsyncIterator[httpx.AsyncClient]:
 async def clean_collections(test_app: None):
     """Each test starts with empty collections but keeps the indexes."""
     from app.db.mongo import (
+        get_agreements_collection,
         get_conversations_collection,
         get_documents_collection,
         get_messages_collection,
@@ -116,6 +117,7 @@ async def clean_collections(test_app: None):
     await get_documents_collection().delete_many({})
     await get_conversations_collection().delete_many({})
     await get_messages_collection().delete_many({})
+    await get_agreements_collection().delete_many({})
     yield
 
 

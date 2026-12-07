@@ -291,7 +291,7 @@ async def review(pages: list[tuple[int, str]]) -> Review | None:
     reviewed = 0
     for window in windows:
         text = "\n\n".join(f"[p. {number}]\n{piece}" for number, piece in window)
-        prompt = _PROMPT.replace("CATEGORIES", " | ".join(CATEGORIES)).replace("TEXT", text)
+        prompt = _PROMPT.replace("CATEGORIES", " | ".join(CATEGORIES)).replace("\nTEXT\n", f"\n{text}\n")
         try:
             reply, _ = await llm.generate(
                 [Message(role="user", content=prompt)], temperature=0.0, max_tokens=4096
