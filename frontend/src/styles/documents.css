@@ -378,3 +378,173 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ------------------------------------------------------------- risk review */
+
+.risk-review__idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-page);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+.risk-review__idle .doc-detail__muted {
+  flex: 1 1 18rem;
+  font-size: var(--text-sm);
+}
+
+.risk-review__overall {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--risk-low-bg);
+  border: 1px solid var(--risk-low-border);
+  border-radius: var(--radius-md);
+}
+
+.risk-review__overall--medium {
+  background: var(--risk-medium-bg);
+  border-color: var(--risk-medium-border);
+}
+
+.risk-review__overall--high {
+  background: var(--risk-high-bg);
+  border-color: var(--risk-high-border);
+}
+
+.risk-review__score {
+  display: flex;
+  align-items: baseline;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  color: var(--risk-low-text);
+}
+
+.risk-review__overall--medium .risk-review__score {
+  color: var(--risk-medium-text);
+}
+
+.risk-review__overall--high .risk-review__score {
+  color: var(--risk-high-text);
+}
+
+.risk-review__score-value {
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+}
+
+.risk-review__score-max {
+  font-size: var(--text-sm);
+}
+
+.risk-review__overall-text {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.risk-review__headline,
+.risk-review__counts,
+.risk-review__summary {
+  margin: 0;
+}
+
+.risk-review__headline {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+
+.risk-review__counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.risk-review__summary {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.risk-flags {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-flag {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface-page);
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 4px solid var(--risk-low-solid);
+  border-radius: var(--radius-md);
+}
+
+.risk-flag--medium {
+  border-inline-start-color: var(--risk-medium-solid);
+}
+
+.risk-flag--high {
+  border-inline-start-color: var(--risk-high-solid);
+}
+
+.risk-flag__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.risk-flag__category {
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+
+.risk-flag__page {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.risk-flag__quote {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  font-size: var(--text-sm);
+  font-style: italic;
+  color: var(--text-secondary);
+  border-inline-start: 2px solid var(--border-strong);
+  overflow-wrap: anywhere;
+}
+
+/* Italic Urdu is a synthetic slant that hurts legibility. */
+:root[dir="rtl"] .risk-flag__quote {
+  font-style: normal;
+}
+
+.risk-flag__reason,
+.risk-flag__suggestion {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.risk-flag__suggestion {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+@media (max-width: 34rem) {
+  .risk-review__overall {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

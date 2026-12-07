@@ -11,6 +11,22 @@ import { request } from "./client";
 export type DocumentStatus = "queued" | "extracting" | "ocr" | "indexing" | "ready" | "failed";
 export type DocumentError = "unreadable" | "no_text" | "ocr_unavailable" | "internal";
 export type DocumentType = "contract" | "policy" | "scan" | "agreement" | "identity" | "other";
+/** none: never reviewed. skipped: not a kind that is reviewed automatically. */
+export type RiskStatus = "none" | "skipped" | "done" | "failed";
+export type RiskSeverity = "low" | "medium" | "high";
+export type RiskLevel = "none" | RiskSeverity;
+
+export interface RiskFlag {
+  category: string;
+  severity: RiskSeverity;
+  page: number;
+  /** The document's own words; the server drops flags whose quote is not in the text. */
+  quote: string;
+  reason_en: string;
+  reason_ur: string;
+  suggestion_en: string;
+  suggestion_ur: string;
+}
 
 export interface DocumentSummary {
   id: string;
@@ -31,6 +47,11 @@ export interface DocumentSummary {
   detected_kind: string | null;
   summary: string | null;
   field_count: number;
+  risk_status?: RiskStatus;
+  risk_level?: RiskLevel;
+  /** 0-100. */
+  risk_score?: number;
+  risk_flag_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -50,6 +71,11 @@ export interface DocumentField {
 export interface DocumentDetail extends DocumentSummary {
   pages: DocumentPage[];
   fields: DocumentField[];
+  risk_flags?: RiskFlag[];
+  risk_summary_en?: string | null;
+  risk_summary_ur?: string | null;
+  /** The document was too long to be reviewed in full. */
+  risk_truncated?: boolean;
 }
 
 export interface DocumentList {
@@ -95,6 +121,18 @@ export function reprocessDocument(id: string): Promise<DocumentSummary> {
   return request<DocumentSummary>(`/documents/${encodeURIComponent(id)}/reprocess`, {
     method: "POST",
     auth: true,
+  });
+}
+
+/** The review is one or more model calls, so it gets the same patience as a chat answer. */
+export const RISK_REVIEW_TIMEOUT_MS = 120_000;
+
+/** Review a ready document for risky clauses now; resolves with the document and its flags. */
+export function reviewDocumentRisk(id: string): Promise<DocumentDetail> {
+  return request<DocumentDetail>(`/documents/${encodeURIComponent(id)}/risk-review`, {
+    method: "POST",
+    auth: true,
+    timeoutMs: RISK_REVIEW_TIMEOUT_MS,
   });
 }
 

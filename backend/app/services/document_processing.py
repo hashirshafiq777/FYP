@@ -6,6 +6,7 @@ reports progress through the record's `status`:
     queued -> extracting -> ocr -> indexing -> ready | failed
 
 `ocr` is entered only when a page has no text layer (a scan or a photo).
+Contracts, agreements and policies are also given a risk review on the way.
 
 Ownership: the task is started with the owner's id and every read and write
 below filters by it, exactly like the request-time services do.
@@ -25,7 +26,7 @@ from app.ai.extraction import PageDraft, UnreadableFile
 from app.ai.llm import LLMUnavailable
 from app.core.config import settings
 from app.db.mongo import get_documents_collection
-from app.services import document_service, knowledge_service
+from app.services import document_service, knowledge_service, risk_service
 
 logger = logging.getLogger("app.documents.processing")
 
@@ -157,6 +158,13 @@ async def _run(owner_id: str, document_id: str) -> None:
         if record.get("auto_title") and extracted.title:
             title = extracted.title
             changes["title"] = title
+
+    # 3b. Risk review, for the kinds of document that have clauses to judge.
+    #     Best-effort like the fields: a failed review never fails the upload.
+    if risk_service.should_auto_review(changes.get("doc_type")):
+        changes["risk"] = await risk_service.review_pages(pages)
+    else:
+        changes["risk"] = risk_service.skipped()
     await _set(owner_id, document_id, **changes)
 
     # 4. Index for the chat. A short document is answered from its full text, so

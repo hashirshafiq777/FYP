@@ -101,7 +101,7 @@ Full details: [Module 2 — setting up the chat](#module-2--setting-up-the-chat)
 | **M2-T6** Chat UI | Conversation list, thread, sources panel, typing state, English/Urdu UI, RTL | `frontend/src/pages/Chat.tsx`, `components/chat/`, `styles/chat.css` | `/chat` works; `Chat.test.tsx` (4 tests) |
 
 Asking about an **uploaded** document is now live — see Module 3 below. Risk flagging is
-still to come.
+Module 4.
 
 ---
 
@@ -130,6 +130,24 @@ asks a question about them.
 
 Not in this module: agreement generation (the extracted `fields` are stored for it), risk
 flagging, and editing an extracted field by hand.
+
+---
+
+## Module 4 status
+
+Risk flagging of contract clauses, on branch `feature/risk-flagging` (branched from
+`feature/document-upload-ocr`, because it needs uploaded documents).
+
+| Task | Scope | Where it lives | Completion check |
+| ---- | ----- | -------------- | ---------------- |
+| **M4-T1** Risk review | One model call per ~11,000 characters returns flags as JSON: category, severity (high/medium/low), page, the quoted clause, why it matters and what to ask for, in English and Urdu | `app/ai/risk.py` | `tests/test_risk_review.py` |
+| **M4-T2** Grounding | A flag is kept only if its quote is really in the document; the page number is corrected from where the words are found. Invented clauses are dropped | `risk.locate_quote`, `risk.parse` | A flag quoting text that is not in the document does not appear |
+| **M4-T3** Score and level | Level = worst flag. Score 0-100 = 30 per high + 15 per medium + 5 per low, capped | `risk.Review` | A lease with one high, one medium and one low flag scores 50 |
+| **M4-T4** When it runs | Automatically at upload for contracts, agreements and policies; on request for anything else (`POST /documents/{id}/risk-review`). A failed review is stored as `failed`, never as "no risks" | `services/risk_service.py`, `services/document_processing.py` | An ID card is `skipped`; pressing the button reviews it |
+| **M4-T5** Risk section in the UI | Score, counts per severity, each flag with its quote, reason and advice; risk chip in the document list; English/Urdu | `components/documents/RiskReview.tsx` | `RiskReview.test.tsx` |
+
+The risk review uses the same `GROQ_API_KEY` as the chat. It is an AI check: it can miss or
+misjudge a clause, the page says so, and it is not legal advice.
 
 ---
 

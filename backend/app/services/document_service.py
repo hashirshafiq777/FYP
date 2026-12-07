@@ -52,6 +52,7 @@ logger = logging.getLogger("app.documents")
 MAX_PAGE_SIZE = 100
 
 # List responses never carry the extracted text: it can be megabytes per record.
+# (`risk` stays: the list shows each document's level and flag count.)
 _LIST_PROJECTION = {"pages": 0}
 
 

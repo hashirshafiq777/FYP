@@ -350,6 +350,32 @@ const ur: Dictionary = {
   "documents.detail.unread":
     "بغیر پڑھے گئے صفحات: {count}۔ ہو سکتا ہے یہ خالی ہوں، یا ایسے اسکین ہوں جو پڑھے نہ جا سکے؛ دوبارہ کوشش کے لیے \"دوبارہ پڑھیں\" دبائیں۔",
 
+  "documents.risk.title": "خطرات کا جائزہ",
+  "documents.risk.check": "خطرناک شقیں تلاش کریں",
+  "documents.risk.recheck": "دوبارہ جانچیں",
+  "documents.risk.checking": "جانچ ہو رہی ہے…",
+  "documents.risk.notChecked":
+    "اس دستاویز میں خطرناک شقوں کی جانچ نہیں ہوئی۔ معاہدوں اور پالیسیوں کی جانچ خود بخود ہوتی ہے؛ کسی اور دستاویز کی جانچ آپ خود کروا سکتے ہیں۔",
+  "documents.risk.failed":
+    "خطرات کی جانچ مکمل نہیں ہو سکی کیونکہ معاون نے جواب نہیں دیا۔ اس کا یہ مطلب نہیں کہ دستاویز محفوظ ہے۔",
+  "documents.risk.none": "اس دستاویز میں کوئی خطرناک شق نہیں ملی۔",
+  "documents.risk.score": "خطرے کا اسکور: 100 میں سے {score}",
+  "documents.risk.short": "خطرہ: {level}",
+  "documents.risk.advice": "کیا کریں:",
+  "documents.risk.truncated":
+    "یہ دستاویز بہت لمبی ہے، اس لیے صرف پہلے حصے کی جانچ ہوئی۔ باقی حصہ خود پڑھ لیں۔",
+  "documents.risk.disclaimer":
+    "یہ جانچ اے آئی نے کی ہے۔ اس سے کوئی شق چھوٹ سکتی ہے یا غلط سمجھی جا سکتی ہے، اور یہ قانونی مشورہ نہیں۔ کسی اہم معاملے میں دستاویز وکیل کو دکھائیں۔",
+  "documents.risk.category.termination": "معاہدہ ختم کرنا",
+  "documents.risk.category.payment": "ادائیگی کی شرائط",
+  "documents.risk.category.liability": "ذمہ داری",
+  "documents.risk.category.penalties": "جرمانے",
+  "documents.risk.category.hidden_charges": "پوشیدہ اخراجات",
+  "documents.risk.category.renewal": "خودکار تجدید",
+  "documents.risk.category.unilateral_changes": "یک طرفہ تبدیلیاں",
+  "documents.risk.category.dispute_resolution": "تنازعات اور عدالت",
+  "documents.risk.category.other": "دیگر",
+
   "documents.status.queued": "انتظار میں",
   "documents.status.extracting": "متن پڑھا جا رہا ہے",
   "documents.status.ocr": "اسکین پڑھا جا رہا ہے (او سی آر)",

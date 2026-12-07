@@ -31,6 +31,15 @@ DocumentError = Literal["unreadable", "no_text", "ocr_unavailable", "internal"]
 # How a page's text was obtained.
 PageMethod = Literal["text", "ocr"]
 
+# Risk review of the document's clauses.
+#   none      never reviewed (older records, or the document is not ready)
+#   skipped   not a contract/agreement/policy, so not reviewed automatically
+#   done      reviewed; `risk_level` and the flags are meaningful
+#   failed    the review could not be done (model unavailable); can be retried
+RiskStatus = Literal["none", "skipped", "done", "failed"]
+RiskLevel = Literal["none", "low", "medium", "high"]
+RiskSeverity = Literal["low", "medium", "high"]
+
 Title = Annotated[str, Field(min_length=1, max_length=200, examples=["Office Lease 2026"])]
 
 
@@ -106,11 +115,19 @@ class DocumentPublic(BaseModel):
     detected_kind: str | None = None
     summary: str | None = None
     field_count: int = 0
+    # --- risk review (see RiskStatus)
+    risk_status: RiskStatus = "none"
+    # Highest severity among the flags; "none" when nothing was flagged.
+    risk_level: RiskLevel = "none"
+    # 0-100: 30 points per high flag, 15 per medium, 5 per low, capped.
+    risk_score: int = 0
+    risk_flag_count: int = 0
     created_at: datetime
     updated_at: datetime
 
     @classmethod
     def _base(cls, document: dict[str, Any]) -> dict[str, Any]:
+        risk = document.get("risk") or {}
         return {
             "id": str(document["_id"]),
             "title": document["title"],
@@ -128,6 +145,10 @@ class DocumentPublic(BaseModel):
             "detected_kind": document.get("detected_kind"),
             "summary": document.get("summary") or None,
             "field_count": len(document.get("fields") or []),
+            "risk_status": risk.get("status", "none"),
+            "risk_level": risk.get("level", "none"),
+            "risk_score": int(risk.get("score", 0)),
+            "risk_flag_count": len(risk.get("flags") or []),
             "created_at": document["created_at"],
             "updated_at": document.get("updated_at", document["created_at"]),
         }
@@ -151,18 +172,41 @@ class DocumentField(BaseModel):
     value: str
 
 
+class RiskFlag(BaseModel):
+    """One clause worth a second look. `quote` is verified to be in the document."""
+
+    category: str
+    severity: RiskSeverity
+    page: int
+    quote: str
+    reason_en: str
+    reason_ur: str = ""
+    suggestion_en: str = ""
+    suggestion_ur: str = ""
+
+
 class DocumentDetail(DocumentPublic):
     """One document with its extracted text and fields (list responses omit these)."""
 
     pages: list[DocumentPage] = []
     fields: list[DocumentField] = []
+    risk_flags: list[RiskFlag] = []
+    risk_summary_en: str | None = None
+    risk_summary_ur: str | None = None
+    # True when the document was too long to be reviewed in full.
+    risk_truncated: bool = False
 
     @classmethod
     def from_document(cls, document: dict[str, Any]) -> "DocumentDetail":
+        risk = document.get("risk") or {}
         return cls(
             **cls._base(document),
             pages=[DocumentPage(**page) for page in document.get("pages") or []],
             fields=[DocumentField(**item) for item in document.get("fields") or []],
+            risk_flags=[RiskFlag(**flag) for flag in risk.get("flags") or []],
+            risk_summary_en=risk.get("summary_en"),
+            risk_summary_ur=risk.get("summary_ur"),
+            risk_truncated=bool(risk.get("truncated", False)),
         )
 
 

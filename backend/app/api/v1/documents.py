@@ -25,7 +25,7 @@ from app.schemas.document import (
     DocumentPublic,
     DocumentUpdate,
 )
-from app.services import document_processing, document_service
+from app.services import document_processing, document_service, risk_service
 
 router = APIRouter(
     prefix="/documents",
@@ -113,6 +113,24 @@ async def reprocess_document(
     document = await document_service.requeue_document(current_user, document_id)
     background_tasks.add_task(document_processing.process, current_user.id, document.id)
     return document
+
+
+@router.post(
+    "/{document_id}/risk-review",
+    response_model=DocumentDetail,
+    summary="Review one of your documents for risky clauses (again, or for the first time)",
+    responses={
+        404: {"description": "No such document, or it belongs to someone else."},
+        409: {"description": "The document's text is not ready yet."},
+    },
+)
+async def review_document_risk(document_id: str, current_user: CurrentUserDep) -> DocumentDetail:
+    """Runs the review now and returns the document with its flags.
+
+    A review that could not be done comes back with `risk_status: "failed"`
+    rather than an error, so the page can show the document and offer a retry.
+    """
+    return await risk_service.review_document(current_user, document_id)
 
 
 @router.patch(

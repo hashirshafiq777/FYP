@@ -10,6 +10,7 @@ import {
   isSettled,
   listDocuments,
   reprocessDocument,
+  reviewDocumentRisk,
   uploadDocument,
   type DocumentDetail,
   type DocumentStatus,
@@ -18,6 +19,7 @@ import {
 import Banner from "../components/Banner";
 import Button from "../components/Button";
 import Chip, { type ChipTone } from "../components/Chip";
+import RiskReview from "../components/documents/RiskReview";
 import {
   ChatIcon,
   CheckCircleIcon,
@@ -28,6 +30,7 @@ import {
   UploadIcon,
   XCircleIcon,
 } from "../components/icons";
+import { RiskIcon } from "../components/semanticIcons";
 import Skeleton from "../components/Skeleton";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import en, { type TranslationKey } from "../i18n/en";
@@ -84,6 +87,17 @@ function StatusChip({ status }: { status: DocumentStatus }) {
   );
 }
 
+function RiskLevelChip({ level }: { level: "low" | "medium" | "high" }) {
+  const { t } = useI18n();
+  const Icon = RiskIcon[level];
+  const label = level === "high" ? "risk.high" : level === "medium" ? "risk.medium" : "risk.low";
+  return (
+    <Chip tone={level} icon={<Icon size={13} />}>
+      {t("documents.risk.short", { level: t(label) })}
+    </Chip>
+  );
+}
+
 /**
  * Documents: upload a file, watch its text being read, and see what was found.
  *
@@ -108,7 +122,7 @@ export default function Documents() {
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
   const [detailError, setDetailError] = useState<TranslationKey | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [busyAction, setBusyAction] = useState<"delete" | "retry" | null>(null);
+  const [busyAction, setBusyAction] = useState<"delete" | "retry" | "risk" | null>(null);
   const [copied, setCopied] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -237,6 +251,34 @@ export default function Documents() {
       const requeued = await reprocessDocument(documentId);
       setDocuments((current) =>
         (current ?? []).map((item) => (item.id === requeued.id ? requeued : item)),
+      );
+    } catch (err: unknown) {
+      setDetailError(apiErrorKey(err));
+    } finally {
+      setBusyAction(null);
+    }
+  }, [documentId]);
+
+  const handleRiskReview = useCallback(async () => {
+    if (!documentId) return;
+    setBusyAction("risk");
+    setDetailError(null);
+    try {
+      const reviewed = await reviewDocumentRisk(documentId);
+      setDetail(reviewed);
+      // The list shows the level too; keep its copy of this document in step.
+      setDocuments((current) =>
+        (current ?? []).map((item) =>
+          item.id === reviewed.id
+            ? {
+                ...item,
+                risk_status: reviewed.risk_status,
+                risk_level: reviewed.risk_level,
+                risk_score: reviewed.risk_score,
+                risk_flag_count: reviewed.risk_flag_count,
+              }
+            : item,
+        ),
       );
     } catch (err: unknown) {
       setDetailError(apiErrorKey(err));
@@ -375,6 +417,11 @@ export default function Documents() {
                         <StatusChip status={item.status} />
                         {kindLabel(item.detected_kind) ? (
                           <Chip>{kindLabel(item.detected_kind)}</Chip>
+                        ) : null}
+                        {item.risk_status === "done" &&
+                        item.risk_level &&
+                        item.risk_level !== "none" ? (
+                          <RiskLevelChip level={item.risk_level} />
                         ) : null}
                         <span className="doc-list__date">{formatDate(item.created_at)}</span>
                       </span>
@@ -527,6 +574,12 @@ export default function Documents() {
                       {t("documents.detail.unread", { count: shownDetail.pages_unread ?? 0 })}
                     </Banner>
                   ) : null}
+
+                  <RiskReview
+                    document={shownDetail}
+                    busy={busyAction === "risk"}
+                    onReview={() => void handleRiskReview()}
+                  />
 
                   <section className="doc-detail__section" aria-labelledby="doc-fields-title">
                     <h4 className="doc-detail__subtitle" id="doc-fields-title">

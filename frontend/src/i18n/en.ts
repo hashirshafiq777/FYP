@@ -342,6 +342,32 @@ export const en = {
   "documents.detail.unread":
     "Pages without readable text: {count}. They may be blank, or scans that could not be read; use \"Read it again\" to retry.",
 
+  "documents.risk.title": "Risk review",
+  "documents.risk.check": "Check for risky clauses",
+  "documents.risk.recheck": "Check again",
+  "documents.risk.checking": "Checking…",
+  "documents.risk.notChecked":
+    "This document has not been checked for risky clauses. Contracts, agreements and policies are checked automatically; you can check any other document yourself.",
+  "documents.risk.failed":
+    "The risk check could not be completed because the assistant did not answer. This does not mean the document is safe.",
+  "documents.risk.none": "No risky clauses were found in this document.",
+  "documents.risk.score": "Risk score: {score} out of 100",
+  "documents.risk.short": "Risk: {level}",
+  "documents.risk.advice": "What to do:",
+  "documents.risk.truncated":
+    "This document is very long, so only the first part was checked. Read the rest yourself.",
+  "documents.risk.disclaimer":
+    "This check is done by AI. It can miss a clause or misjudge one, and it is not legal advice. For anything important, have an advocate read the document.",
+  "documents.risk.category.termination": "Termination",
+  "documents.risk.category.payment": "Payment terms",
+  "documents.risk.category.liability": "Liability",
+  "documents.risk.category.penalties": "Penalties",
+  "documents.risk.category.hidden_charges": "Hidden charges",
+  "documents.risk.category.renewal": "Automatic renewal",
+  "documents.risk.category.unilateral_changes": "One-sided changes",
+  "documents.risk.category.dispute_resolution": "Disputes and courts",
+  "documents.risk.category.other": "Other",
+
   "documents.status.queued": "Waiting",
   "documents.status.extracting": "Reading text",
   "documents.status.ocr": "Reading scan (OCR)",
