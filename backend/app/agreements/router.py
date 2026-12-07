@@ -34,11 +34,13 @@ from app.agreements.schemas import (
     TemplateSummary,
 )
 from app.agreements.templates import all_templates
-from app.api.deps import CurrentUserDep
+from app.api.deps import CurrentUserDep, require_feature
 
 router = APIRouter(
     prefix="/agreements",
     tags=["agreements"],
+    # An admin can switch this section off for an account.
+    dependencies=[require_feature("agreements")],
     responses={401: {"description": "Missing, invalid, expired or revoked token."}},
 )
 

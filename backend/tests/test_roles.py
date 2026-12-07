@@ -174,7 +174,7 @@ async def test_admin_listing_never_exposes_password_hashes(
     assert "password_hash" not in response.text
     assert "argon2" not in response.text
     for item in response.json()["items"]:
-        assert set(item) == {"id", "full_name", "email", "role", "created_at"}
+        assert set(item) == {"id", "full_name", "email", "role", "created_at", "is_active", "permissions"}
 
 
 async def test_admin_can_promote_and_demote_another_account(

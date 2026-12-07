@@ -9,7 +9,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo.errors import DuplicateKeyError
 
-from app.core.errors import EmailAlreadyRegisteredError, InvalidCredentialsError
+from app.core.errors import AccountDisabledError, EmailAlreadyRegisteredError, InvalidCredentialsError
 from app.core.security import (
     create_access_token,
     fake_verify_password,
@@ -65,6 +65,11 @@ async def authenticate_user(payload: LoginRequest) -> TokenResponse:
 
     if not verify_password(payload.password, user["password_hash"]):
         raise InvalidCredentialsError()
+
+    # Checked only after the password, so this message is never an oracle for
+    # which addresses exist: it is shown to someone who already knows the password.
+    if user.get("is_active") is False:
+        raise AccountDisabledError()
 
     token, expires_in, _jti = create_access_token(subject=str(user["_id"]))
     return TokenResponse(access_token=token, token_type="bearer", expires_in=expires_in)

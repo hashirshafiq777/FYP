@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.api.deps import CurrentUserDep
+from app.api.deps import CurrentUserDep, require_feature
 from app.schemas.chat import (
     AskRequest,
     AskResponse,
@@ -25,6 +25,8 @@ from app.services import chat_service
 router = APIRouter(
     prefix="/chat",
     tags=["chat"],
+    # An admin can switch this section off for an account.
+    dependencies=[require_feature("chat")],
     responses={401: {"description": "Missing, invalid, expired or revoked token."}},
 )
 

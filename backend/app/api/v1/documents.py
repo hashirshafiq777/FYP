@@ -15,7 +15,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Response, UploadFile, status
 
-from app.api.deps import CurrentUserDep
+from app.api.deps import CurrentUserDep, require_feature
 from app.core.config import settings
 from app.core.errors import FileTooLargeError
 from app.schemas.document import (
@@ -30,6 +30,8 @@ from app.services import document_processing, document_service, risk_service
 router = APIRouter(
     prefix="/documents",
     tags=["documents"],
+    # An admin can switch this section off for an account.
+    dependencies=[require_feature("documents")],
     responses={401: {"description": "Missing, invalid, expired or revoked token."}},
 )
 

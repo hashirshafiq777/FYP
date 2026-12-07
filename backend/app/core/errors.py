@@ -58,6 +58,22 @@ class ForbiddenError(AppError):
     message = "You do not have permission to perform this action."
 
 
+class AccountDisabledError(AppError):
+    """The credentials are right, but an admin has disabled the account."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "account_disabled"
+    message = "This account has been disabled. Contact the administrator."
+
+
+class FeatureDisabledError(AppError):
+    """An admin has switched this section off for the account."""
+
+    status_code = status.HTTP_403_FORBIDDEN
+    code = "feature_disabled"
+    message = "This section is not enabled for your account."
+
+
 class ResourceNotFoundError(AppError):
     """A record that does not exist — or does not belong to the caller.
 
