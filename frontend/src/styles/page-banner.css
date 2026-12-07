@@ -1,0 +1,47 @@
+/* =============================================================================
+   Page banner: the heading of every section page (Dashboard, Documents,
+   Agreements, History, Admin panel) sits on a band in the sidebar's ink blue,
+   so the top of the page and the navigation read as one frame.
+   ========================================================================== */
+
+.dash__header,
+.docs__header,
+.page-head {
+  padding: var(--space-5) var(--space-6);
+  color: var(--text-inverse);
+  background:
+    radial-gradient(30rem 16rem at 100% 0%, rgb(44 89 121 / 45%), transparent 65%),
+    var(--ink-950);
+  border: 1px solid var(--border-inverse);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+}
+
+.dash__header {
+  align-items: center;
+}
+
+.dash__header .dash__date {
+  color: var(--brass-300);
+}
+
+.dash__header .dash__greeting,
+.docs__header .docs__title,
+.page-head .page-head__title {
+  color: var(--text-inverse);
+}
+
+.dash__header .dash__sub,
+.docs__header .docs__subtitle,
+.page-head .page-head__subtitle {
+  color: rgb(255 255 255 / 72%);
+}
+
+@media (max-width: 47.99rem) {
+  .dash__header,
+  .docs__header,
+  .page-head {
+    padding: var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+}
