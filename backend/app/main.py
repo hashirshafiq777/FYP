@@ -50,7 +50,7 @@ async def lifespan(_: FastAPI):
     except Exception:  # noqa: BLE001 - startup must not die if Mongo is briefly down
         # /health will report the database as down; indexes are retried next start.
         logger.exception("Could not create MongoDB indexes at startup")
-    if settings.APP_ENV != "test":
+    if settings.APP_ENV != "test" and settings.AI_WARMUP_ON_STARTUP:
         asyncio.get_running_loop().run_in_executor(None, _warm_up_ai)
     yield
     await close_mongo_connection()

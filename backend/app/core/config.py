@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = "gemini-2.0-flash"
     # Local multilingual embeddings (fastembed / ONNX, ~220 MB download on first run).
     EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    # Keep small cloud instances from loading ONNX into memory during startup.
+    AI_WARMUP_ON_STARTUP: bool = False
     # Where ChromaDB and the embedding model cache live. Relative to backend/.
     AI_DATA_DIR: str = "data"
     RAG_TOP_K: int = Field(default=8, ge=1, le=30)
