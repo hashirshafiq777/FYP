@@ -137,16 +137,47 @@ class _Lexical:
         coll = vector_store.collection(self.collection_name)
         total = coll.count()
         hits: list[Hit] = []
-        step = 2000
-        for offset in range(0, total, step):
-            batch = coll.get(limit=step, offset=offset, include=["documents", "metadatas"])
-            for id_, doc, meta in zip(batch["ids"], batch["documents"], batch["metadatas"]):
-                hits.append(Hit(id=id_, text=doc, metadata=meta or {}, score=0.0))
+        if total:
+            step = 2000
+            for offset in range(0, total, step):
+                batch = coll.get(limit=step, offset=offset, include=["documents", "metadatas"])
+                for id_, doc, meta in zip(batch["ids"], batch["documents"], batch["metadatas"]):
+                    hits.append(Hit(id=id_, text=doc, metadata=meta or {}, score=0.0))
+        elif self.collection_name == LAW_COLLECTION:
+            # Cloud instances may not have enough memory to build the ONNX
+            # vector index. The source files are committed with the app, so
+            # make them searchable with BM25 alone instead of reporting an
+            # empty knowledge base.
+            from scripts.build_index import load_all_documents
+
+            for document in load_all_documents():
+                for chunk in chunking.chunk_text(document["text"]):
+                    metadata = {
+                        key: document[key]
+                        for key in ("title", "url", "kind", "category")
+                        if document.get(key)
+                    }
+                    if chunk.section:
+                        metadata["section"] = chunk.section
+                    hits.append(
+                        Hit(
+                            id=f"{document['doc_id']}-{chunk.index}",
+                            text=chunk.text,
+                            metadata=metadata,
+                            score=0.0,
+                        )
+                    )
         corpus = [self._tokens(f"{h.metadata.get('title', '')} {h.text}") for h in hits]
         self._bm25 = BM25Okapi(corpus) if corpus else None
         self._hits = hits
         self._built_for = total
-        logger.info("BM25 index built over %d chunks of %s", total, self.collection_name)
+        logger.info("BM25 index built over %d chunks of %s", len(hits), self.collection_name)
+
+    def count(self) -> int:
+        with self._lock:
+            if self._built_for != vector_store.count(self.collection_name):
+                self._build()
+            return len(self._hits)
 
     def search(self, query: str, k: int) -> list[Hit]:
         with self._lock:
@@ -214,9 +245,10 @@ def build_search_text(question: str, rewrite: Rewrite | None) -> str:
 
 def _retrieve_law_sync(question: str, k: int, rewrite: Rewrite | None = None) -> list[Hit]:
     search_text = build_search_text(question, rewrite)
-    vector = embeddings.embed_query(search_text)
+    has_vectors = vector_store.count(LAW_COLLECTION) > 0
+    vector = embeddings.embed_query(search_text) if has_vectors else None
 
-    dense = vector_store.query(LAW_COLLECTION, vector, k=k * 2)
+    dense = vector_store.query(LAW_COLLECTION, vector, k=k * 2) if vector is not None else []
     lexical = _lexical(search_text, k * 2)
     fused = _rrf([dense, lexical], k=k)
 
@@ -233,8 +265,9 @@ def _retrieve_law_sync(question: str, k: int, rewrite: Rewrite | None = None) ->
         numbers.extend(n for n in rewrite.sections if n not in numbers)
 
     boosted: list[Hit] = []
-    for number in numbers[:4]:
-        boosted.extend(_section_hits(vector, number, preferred, k=2 if rewrite and number not in question else 3))
+    if vector is not None:
+        for number in numbers[:4]:
+            boosted.extend(_section_hits(vector, number, preferred, k=2 if rewrite and number not in question else 3))
 
     merged: list[Hit] = []
     seen: set[str] = set()
@@ -318,4 +351,5 @@ async def retrieve_document(question: str, *, owner_id: str, document_id: str, k
 
 
 def law_chunk_count() -> int:
-    return vector_store.count(LAW_COLLECTION)
+    count = vector_store.count(LAW_COLLECTION)
+    return count if count else _law_lexical.count()
