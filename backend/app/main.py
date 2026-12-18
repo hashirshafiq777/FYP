@@ -15,6 +15,7 @@ from app.core.config import settings
 from app.core.errors import register_exception_handlers
 from app.db.indexes import ensure_indexes
 from app.db.mongo import close_mongo_connection, connect_to_mongo
+from app.services.document_processing import recover_interrupted_indexing
 
 logging.basicConfig(
     level=logging.INFO if not settings.is_prod else logging.WARNING,
@@ -51,6 +52,10 @@ async def lifespan(_: FastAPI):
     except Exception:  # noqa: BLE001 - startup must not die if Mongo is briefly down
         # /health will report the database as down; indexes are retried next start.
         logger.exception("Could not create MongoDB indexes at startup")
+    try:
+        await recover_interrupted_indexing()
+    except Exception:  # noqa: BLE001 - recovery is best-effort at startup
+        logger.exception("Could not recover interrupted document indexing")
     if settings.APP_ENV != "test" and settings.AI_WARMUP_ON_STARTUP:
         asyncio.get_running_loop().run_in_executor(None, _warm_up_ai)
     yield

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from bson import ObjectId
@@ -33,6 +33,28 @@ logger = logging.getLogger("app.documents.processing")
 
 def _filter(owner_id: str, document_id: str) -> dict[str, Any]:
     return {"_id": ObjectId(document_id), "owner_id": ObjectId(owner_id)}
+
+
+async def recover_interrupted_indexing() -> int:
+    """Finish small documents left at indexing after a process restart.
+
+    Their extracted pages are already saved in MongoDB, and small documents
+    are sent to chat as full text, so an embedding index is not needed.
+    """
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(minutes=5)
+    result = await get_documents_collection().update_many(
+        {
+            "status": "indexing",
+            "updated_at": {"$lt": cutoff},
+            "pages.0": {"$exists": True},
+            "char_count": {"$lte": settings.DOCUMENT_CONTEXT_CHARS},
+        },
+        {"$set": {"status": "ready", "indexed": False, "error": None, "updated_at": now}},
+    )
+    if result.modified_count:
+        logger.info("Recovered %d small document(s) left during indexing", result.modified_count)
+    return result.modified_count
 
 
 async def _set(owner_id: str, document_id: str, **changes: Any) -> None:
@@ -133,15 +155,17 @@ async def _run(owner_id: str, document_id: str) -> None:
 
     # Embedding the text is CPU work and the model calls below are network waits,
     # so the index is built in a worker thread at the same time rather than after.
-    index_task = asyncio.create_task(
-        asyncio.to_thread(
-            knowledge_service.index_document,
-            owner_id,
-            document_id,
-            record["title"],
-            [(page["page"], page["text"]) for page in pages],
+    index_task = None
+    if total_chars > settings.DOCUMENT_CONTEXT_CHARS:
+        index_task = asyncio.create_task(
+            asyncio.to_thread(
+                knowledge_service.index_document,
+                owner_id,
+                document_id,
+                record["title"],
+                [(page["page"], page["text"]) for page in pages],
+            )
         )
-    )
 
     # 3. Key facts, for display now and for pre-filling agreements later. Best-effort.
     extracted = await field_extraction.extract(full_text)
@@ -182,11 +206,12 @@ async def _run(owner_id: str, document_id: str) -> None:
     # 4. Index for the chat. A short document is answered from its full text, so
     #    a failed index is logged and does not fail the upload.
     indexed = False
-    try:
-        await index_task
-        indexed = True
-    except Exception:  # noqa: BLE001
-        logger.exception("Could not index document %s; it stays readable", document_id)
+    if index_task is not None:
+        try:
+            await index_task
+            indexed = True
+        except Exception:  # noqa: BLE001
+            logger.exception("Could not index document %s; it stays readable", document_id)
 
     await _set(owner_id, document_id, status="ready", error=None, indexed=indexed)
     logger.info(
