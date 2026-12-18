@@ -8,6 +8,7 @@ from pymongo import ASCENDING, DESCENDING
 from pymongo.asynchronous.database import AsyncDatabase
 
 from app.db.mongo import (
+    AGREEMENTS_COLLECTION,
     CONVERSATIONS_COLLECTION,
     DOCUMENTS_COLLECTION,
     MESSAGES_COLLECTION,
@@ -51,5 +52,10 @@ async def ensure_indexes(database: AsyncDatabase) -> None:
     await database[MESSAGES_COLLECTION].create_index(
         [("owner_id", ASCENDING), ("conversation_id", ASCENDING), ("created_at", ASCENDING)],
         name="owner_conversation_created_at",
+    )
+    # Agreement generator: same owner-first rule.
+    await database[AGREEMENTS_COLLECTION].create_index(
+        [("owner_id", ASCENDING), ("updated_at", DESCENDING)],
+        name="owner_updated_at",
     )
     logger.info("MongoDB indexes ensured")

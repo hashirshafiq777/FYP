@@ -22,6 +22,8 @@ DOCUMENTS_COLLECTION = "documents"
 # Module 2: chat threads and their messages. Both carry `owner_id`.
 CONVERSATIONS_COLLECTION = "conversations"
 MESSAGES_COLLECTION = "messages"
+# Agreement generator: saved agreements (form values). Carries `owner_id`.
+AGREEMENTS_COLLECTION = "agreements"
 
 
 async def connect_to_mongo() -> AsyncDatabase:
@@ -79,6 +81,10 @@ def get_conversations_collection():
 
 def get_messages_collection():
     return get_database()[MESSAGES_COLLECTION]
+
+
+def get_agreements_collection():
+    return get_database()[AGREEMENTS_COLLECTION]
 
 
 async def ping_database() -> bool:

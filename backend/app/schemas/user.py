@@ -11,6 +11,18 @@ FullName = Annotated[str, Field(min_length=1, max_length=100, examples=["Ayesha 
 Password = Annotated[str, Field(min_length=8, max_length=128, examples=["S3cure-pass!"])]
 
 Role = Literal["user", "admin"]
+# The sections an admin can switch on or off for an account.
+Feature = Literal["documents", "chat", "agreements"]
+
+
+class Permissions(BaseModel):
+    """Which sections an account may use. Everything is allowed unless an admin says otherwise."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    documents: bool = True
+    chat: bool = True
+    agreements: bool = True
 
 
 class UserCreate(BaseModel):
@@ -45,6 +57,9 @@ class UserPublic(BaseModel):
     full_name: str
     email: EmailStr
     role: Role
+    # A disabled account cannot sign in; its data is kept.
+    is_active: bool = True
+    permissions: Permissions = Permissions()
     created_at: datetime
 
     @classmethod
@@ -54,6 +69,8 @@ class UserPublic(BaseModel):
             full_name=document["full_name"],
             email=document["email"],
             role=document.get("role", "user"),
+            is_active=bool(document.get("is_active", True)),
+            permissions=Permissions(**(document.get("permissions") or {})),
             created_at=document["created_at"],
         )
 
@@ -63,6 +80,34 @@ class UserList(BaseModel):
 
     items: list[UserPublic]
     total: int
+
+
+class AdminUserCreate(UserCreate):
+    """An account created by an admin, who may also choose its role."""
+
+    role: Role = "user"
+
+
+class AdminUserUpdate(BaseModel):
+    """What an admin may change on an account. Only the fields sent are changed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: FullName | None = None
+    role: Role | None = None
+    is_active: bool | None = None
+    permissions: Permissions | None = None
+
+
+class AdminOverview(BaseModel):
+    """Totals across the whole system, for the admin panel."""
+
+    users: int
+    admins: int
+    disabled_users: int
+    documents: int
+    conversations: int
+    agreements: int
 
 
 class RoleUpdate(BaseModel):

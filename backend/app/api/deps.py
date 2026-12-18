@@ -9,7 +9,7 @@ import jwt
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.errors import ForbiddenError, NotAuthenticatedError
+from app.core.errors import FeatureDisabledError, ForbiddenError, NotAuthenticatedError
 from app.core.security import decode_access_token
 from app.services import auth_service
 
@@ -77,6 +77,10 @@ async def get_current_user(
     user = await auth_service.get_user_by_id(str(subject))
     if user is None:
         raise NotAuthenticatedError("Could not validate credentials.")
+    # Read on every request, like the role: disabling an account takes effect at
+    # once, not when the token happens to expire.
+    if user.get("is_active") is False:
+        raise NotAuthenticatedError("This account has been disabled.")
 
     return CurrentUser(document=user, claims=claims)
 
@@ -99,3 +103,20 @@ async def require_admin(current_user: CurrentUserDep) -> CurrentUser:
 
 
 AdminUserDep = Annotated[CurrentUser, Depends(require_admin)]
+
+
+def require_feature(feature: str):
+    """A dependency for a whole router: the account must be allowed to use this section.
+
+    Admins are never locked out. For everyone else the permission is read from
+    the database on each request, so a change by an admin applies immediately.
+    """
+
+    async def _check(current_user: CurrentUserDep) -> None:
+        if current_user.role == "admin":
+            return
+        permissions = current_user.document.get("permissions") or {}
+        if permissions.get(feature) is False:
+            raise FeatureDisabledError()
+
+    return Depends(_check)
